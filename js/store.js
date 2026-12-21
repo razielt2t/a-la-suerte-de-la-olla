@@ -36,7 +36,8 @@ function load() {
   } catch (e) { }
   return d;
 }
-export function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { } }
+let frozen = false; export const freeze = () => { frozen = true; };
+export function save() { if (frozen) return; try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { } }
 export function wipe() { const d = DEF(); for (const k in D) delete D[k]; Object.assign(D, d);
   /* también las marcas guardadas aparte (escena inicial, instrucciones, consejos): así se vuelve a ver todo como la primera vez */
   try { Object.keys(localStorage).filter(k => k.startsWith('paila') && k !== KEY && k !== 'paila-reset').forEach(k => localStorage.removeItem(k)); } catch (e) { }

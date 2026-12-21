@@ -200,10 +200,24 @@
   <label>Sonidos <button class="sm" id="sfxB2" aria-pressed="true">Sí</button></label>
   <label>Vibración <button class="sm" id="vibB" aria-pressed="true">Sí</button></label>
   <label for="seasonS">Temporada <select id="seasonS"><option value="auto">Según la fecha</option><option value="fonda">Fonda</option><option value="dieciocho">Fiestas Patrias</option><option value="navidad">Pascua</option></select></label>
+  <button class="sm" id="moveB">Pasar mi progreso</button>
   <button class="sm warn" id="wipeB">Borrar mis datos</button>
  </div>
  <p class="small" id="ver"></p>
  <button class="sm" data-back>Volver</button>
+</div></div>
+
+<div class="scr" id="s-move"><div>
+ <h2>Pasar mi progreso</h2>
+ <div class="set pill">
+  <p>1. Donde ya jugaste, copia tu código</p>
+  <button class="sm" id="mvCopy">Copiar mi código</button>
+  <p>2. En el otro lado, abre esta misma pantalla y pégalo</p>
+  <textarea id="mvTxt" rows="3" placeholder="Pega aquí tu código" aria-label="Código de progreso" autocomplete="off" spellcheck="false"></textarea>
+  <button class="sm" id="mvGo">Traer progreso</button>
+ </div>
+ <p class="small" id="mvMsg" role="status"></p>
+ <button class="sm" id="mvBack">Volver</button>
 </div></div>
 
 <script type="module" src="js/main.js"></script>
