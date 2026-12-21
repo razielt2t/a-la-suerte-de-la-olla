@@ -250,12 +250,13 @@ $('dailyB').onclick = () => { SFX.click(); startGame('daily', dailyMenu, today);
   let lastT = -1e9, off = false;
   const done = () => { if (off || AU.aState?.() !== 'running') return; off = true; EV.forEach(e => removeEventListener(e, first, true)); };
   let ding = false;
-  const first = () => {
+  const first = e => {
     const bc = document.body.classList, wasHint = bc.contains('nosnd') && !bc.contains('snd') && !ding;
     bc.add('snd');   /* el cartel «Toca para empezar» se va con el primer toque, aunque el audio tarde en despertar */
     aInit(); AU.unlock?.();
     const now = performance.now(), fresh = now - lastT > 500; lastT = now;   /* un toque dispara pointerup, touchend y click: la música se reinicia una sola vez */
     if (fresh && (MENU_SCREENS.includes(scr) || scr === 'play') && AU.aState?.() !== 'running') { musStop(); musStart(); }
+    if (wasHint && e.type !== 'keydown' && e.type !== 'click') { const eat = c => { c.stopPropagation(); c.preventDefault(); }; addEventListener('click', eat, true); setTimeout(() => removeEventListener('click', eat, true), 450); }   /* ese toque es solo para el cartel: que no apriete el botón que queda debajo */
     if (wasHint) { ding = true; let rung = false; const ring = () => { if (!rung && AU.aState?.() === 'running') { rung = true; SFX.neworder(); buzz(20); } }; ring(); [60, 250, 700, 1500].forEach(t => setTimeout(ring, t)); }   /* ¡din! de confirmación al tocar el cartel de inicio, apenas el celular deje sonar */
     [60, 250, 700, 1500].forEach(t => setTimeout(done, t));   /* algunos celulares tardan en dejar sonar */
   };
@@ -269,7 +270,6 @@ $('retoB').onclick = () => { const rt = parseReto(location.hash); if (!rt) retur
 $('contB').onclick = () => { aInit(); SFX.click(); show('play'); };
 $('skinB').onclick = () => { aInit(); SFX.click(); renderSkins(); show('skins'); };
 $('petB').onclick = () => { aInit(); SFX.click(); openPet(); };
-$('tsR')?.addEventListener('click', () => { if (scr !== 'title' || !document.body.classList.contains('snd')) return; aInit(); SFX.click(); openPet(); });   /* tocar al pudú de la portada lleva a su modo mascota */
 $('statsB').onclick = () => { aInit(); SFX.click(); renderStats(); show('stats'); };
 $('setB').onclick = () => { aInit(); SFX.click(); prefUI(); show('set'); };
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { SFX.click(); show(['menus', 'skins', 'stats', 'set'].includes(scr) ? 'more' : 'title'); });
@@ -1016,7 +1016,8 @@ const NSPOT = 4;   /* siempre son 4 puestos; contarlos no necesita medir la pág
 function dinerSpots() {
   const b = cv.getBoundingClientRect(), wide = b.left > 200, H0 = innerHeight;
   if (wide) { const h = Math.min(130, H0 * .18, b.left * .45); return [.22, .7].flatMap((f, i) => [{ x: b.left * f, y: H0 + 4 - i * 6, h: h * (i ? .9 : 1) }, { x: innerWidth - b.left * f, y: H0 + 4 - i * 6, h: h * (i ? .9 : 1) }]); }
-  const h = 70, W0 = innerWidth; return [{ x: h * .32, y: H0 - 2, h }, { x: W0 - h * .32, y: H0 - 2, h }, { x: W0 * .28, y: H0 + 2, h: h * .9 }, { x: W0 * .72, y: H0 + 2, h: h * .9 }];
+  const h = 70, W0 = innerWidth, up = parseFloat(getComputedStyle(document.body).paddingBottom) || 0, x = h * .6;   /* enteros dentro de la pantalla; en la app suben un poco por las esquinas redondas */
+  return [{ x, y: H0 - 2 - up, h }, { x: W0 - x, y: H0 - 2 - up, h }, { x: Math.max(x + h * .86, W0 * .3), y: H0 + 2 - up, h: h * .9 }, { x: Math.min(W0 - x - h * .86, W0 * .7), y: H0 + 2 - up, h: h * .9 }];
 }
 function stackSpot() {
   const b = cv.getBoundingClientRect(), H0 = innerHeight;
@@ -1063,7 +1064,7 @@ function fitStage() {
   const st = document.querySelector('.stage'); if (!st) return; const on = document.body.classList.contains('lvm') && scr === 'play';
   if (!on) { if (st.style.maxWidth) { st.style.maxWidth = ''; } return; }
   const b = cv.getBoundingClientRect(); if (b.left > 200 || b.height < 50) { st.style.maxWidth = ''; return; }
-  const room = innerHeight - 74, over = b.bottom - room, w = st.getBoundingClientRect().width;
+  const room = innerHeight - 74 - (parseFloat(getComputedStyle(document.body).paddingBottom) || 0), over = b.bottom - room, w = st.getBoundingClientRect().width;
   const was = st.style.maxWidth;
   if (over > 3) st.style.maxWidth = Math.max(180, Math.floor(w * (b.height - over) / b.height)) + 'px';
   else if (was && over < -24) st.style.maxWidth = Math.floor(w * (b.height - over - 6) / b.height) + 'px';   /* si sobra espacio, vuelve a crecer */
