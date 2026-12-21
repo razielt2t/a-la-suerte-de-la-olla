@@ -931,7 +931,8 @@ function makePlan(W, opt, rm) {
 }
 
 // ───────────────────────── estado por reproducción ─────────────────────────
-function resetWorld(W, P, outfit) {
+function resetWorld(W, P, outfit, fat = 0) {
+  { const b = W.pud.rig.children[0]; if (b) b.scale.set(1 + fat * .4, 1, 1 + fat * .4); }   /* tan gordito como en «Tu pudú» */
   const c = new THREE.Color();
   for (let i = 0; i < NLV; i++) { W.nodeIM.setColorAt(i, c.set(i <= P.from ? '#ffc93c' : '#efe6d6')); W.nodeIM.setMatrixAt(i, _m.makeTranslation(W.nodePos[i])); }
   if (P.stay) W.nodeIM.setColorAt(P.to, c.set('#ffc93c'));
@@ -1296,7 +1297,7 @@ export function playMap(host, opt = {}) {
     R.setClearColor('#a9dcf2');
     resize();
     cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .5, 200);
-    resetWorld(W, P, opt.outfit);
+    resetWorld(W, P, opt.outfit, opt.fat || 0);
     const S0 = { prevY: undefined, snd: (k, a) => { if (k === 'step') { if (a - lastStep < 2) return; lastStep = a; } play(k, a); } };
     Object.assign(S, S0);
     frame(W, P, S, 0, 1 / 60, cam);   // encuadre inicial: vista amplia

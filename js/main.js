@@ -409,7 +409,7 @@ installUI({ show, click: () => SFX.click() });
 let wipeArm = false;
 $('wipeB').onclick = () => {
   if (!wipeArm) { wipeArm = true; $('wipeB').textContent = 'Toca otra vez para borrar todo'; setTimeout(() => { wipeArm = false; $('wipeB').textContent = 'Borrar mis datos'; }, 4000); return; }
-  wipe(); S = null; HP?.helperOutfit?.(D.outfit); applySkin(); applySeason(); setMenu(D.menu); prefUI(); wipeArm = false; $('wipeB').textContent = 'Datos borrados'; track('wipe');
+  wipe(); S = null; HP?.helperOutfit?.(D.outfit); HP?.helperBody?.(D.pet, true); applySkin(); applySeason(); setMenu(D.menu); prefUI(); wipeArm = false; $('wipeB').textContent = 'Datos borrados'; track('wipe');
 };
 const buzz = ms => { if (D.prefs.vib) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
 
@@ -465,7 +465,7 @@ const chOne = () => { if (++chN < 2) return; requestAnimationFrame(() => request
 setTimeout(() => { chN = 9; document.body.classList.remove('chwait'); chOne.done = true; }, 7000);   /* por si uno no carga: igual se muestra el otro */
 import('./chef.js').then(m => { try { if (m.initChef($('chefc'))) { CH = m; CH.chefFace?.(1); if (S) CH.chefPersona?.(S.menu); } } catch (e) { } chOne(); }).catch(() => chOne());
 let sayT = 0, HP = null;
-import('./helper.js').then(m => { try { if (m.initHelper($('helperc'))) { HP = m; HP.helperFace?.(-1); HP.helperHold?.(true); HP.helperOutfit?.(D.outfit); } } catch (e) { } chOne(); }).catch(() => chOne());
+import('./helper.js').then(m => { try { if (m.initHelper($('helperc'))) { HP = m; HP.helperFace?.(-1); HP.helperHold?.(true); HP.helperOutfit?.(D.outfit); HP.helperBody?.(D.pet, true); } } catch (e) { } chOne(); }).catch(() => chOne());
 // Pancracio, el pudú: es tu personaje. Echa a la paila lo que sueltas y siente lo que pasa en el turno.
 let hpMood = '';
 let hpSaid = -9;
@@ -1277,7 +1277,7 @@ function mapHop(from, to) {
   if (to > ALL.length * 3 - 1) return Promise.resolve();
   const sfx = { whoosh: SFX.whoosh, pin: SFX.mapPin, step: SFX.mapStep, ready: SFX.mapReady, hop: SFX.mapHop, land: SFX.mapLand, arrive: SFX.mapArrive,
     fanfare: () => { SFX.mapArrive(); SFX.huifa(); }, music: d => SFX.mapMusic(d), musicStop: SFX.mapMusicStop };
-  const go = m => m.playMap(document.body, { menus: ALL.map(m => m.id), names: Object.fromEntries(ALL.map(m => [m.id, m.name])), from, to, outfit: D.outfit,
+  const go = m => m.playMap(document.body, { menus: ALL.map(m => m.id), names: Object.fromEntries(ALL.map(m => [m.id, m.name])), from, to, outfit: D.outfit, fat: Math.max(0, ((D.pet?.fat ?? .15) - .15) / .85),
     sfx, hold: true, curtain: getComputedStyle(document.body).backgroundColor || '#2a1812' }).catch(e => console.warn('mapa', e));
   return (WM ? go(WM) : import('./worldmap.js').then(m => { WM = m; return go(m); })).catch(() => { });
 }

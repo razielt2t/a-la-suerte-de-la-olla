@@ -15,6 +15,7 @@
 // Si WebGL falla, todo queda como no-op.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 import { OUTFITS } from './outfits.js';
+import { lookInit, lookSet, lookFur, lookRefit, lookTick, lookNow } from './look.js';
 let FC = 0;
 const MOB = matchMedia('(pointer: coarse)').matches || innerWidth < 760;   // celular: menos resolución y sombras más livianas
 
@@ -332,7 +333,7 @@ export function initHelper(canvas) {
     const fill = new THREE.DirectionalLight(0xffeedd, .22); fill.position.set(-1.8, 1, 3); S.add(fill);   // relleno: caras amables
     sp.castShadow = true; sp.shadow.mapSize.set(MOB ? 512 : 1024, MOB ? 512 : 1024); sp.shadow.bias = -.0006; sp.shadow.radius = 4; S.add(sp, sp.target);
     const r = new THREE.DirectionalLight(0xfff0d8, 1.3); r.position.set(-1.8, 1.6, -2.5); S.add(r); const r2 = new THREE.DirectionalLight(0xfff0d8, .9); r2.position.set(1.8, 1.2, -2.5); S.add(r2);   // borde de luz a los dos lados (igual que los comensales)   // contraluz fría y suave
-    build();
+    build(); lookInit(THREE, P, mesh);
     S.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     ok = true; loadOutfits();   /* los trajes del armario cargan aparte */
     return true;
@@ -585,7 +586,9 @@ export function helperOutfitLoad(id) {
 }
 async function loadOutfits() { P.outfit = P.outfit || {}; await helperOutfitLoad(OUTFIT); outfitsReady = true; }
 function setFur(c) { for (const k in P.furDef) { const m = P.M[k], col = (c && c[k] != null ? c[k] : P.furDef[k]); m.color.set(col); m.sheenColor.set(col).lerp(_W, .45); } }
-export function helperOutfit(id) {
+export function helperOutfit(id) { dress(id); lookFur(); }   /* la ropa nueva también se ajusta a la guata */
+export const helperBody = (D, now) => lookSet(D, now);   // cómo está el pudú según «Tu pudú» (js/look.js)
+function dress(id) {
   if (!OUTFITS.some(o => o.id === id)) id = 'aprendiz'; OUTFIT = id; if (!ok || !P.cos) return;
   helperCostume(FANT.includes(id) ? id : '');   /* deja todo como el aprendiz (o arma el disfraz de fantasía) */
   const o = P.outfit?.[id];
@@ -609,11 +612,11 @@ let PETON = null;   /* { par: grupo de la escena de la mascota, off(), on() } */
 export const petRig = () => ok ? { R, P, cv, mesh, MOB } : null;
 export function petTake(h) {
   if (!ok) return; PETON = h; h.par.add(P.root); P.torso.visible = false; if (P.knife) P.knife.visible = false; P.morsel.visible = false;
-  st.has = st.hold = false; st.act = null; h.on?.();
+  st.has = st.hold = false; st.act = null; h.on?.(); lookRefit();
 }
 export function petGive() {
   if (!PETON) return; PETON.off?.(); PETON = null; S.add(P.root); P.torso.visible = true;
-  P.root.position.set(0, 0, 0); P.root.rotation.set(0, 0, 0); P.root.scale.set(1, 1, 1); P.head.scale.set(1, 1, 1); szBad = true; st.hold = true; st.has = true;
+  P.root.position.set(0, 0, 0); P.root.rotation.set(0, 0, 0); P.root.scale.set(1, 1, 1); szBad = true; st.hold = true; st.has = true; lookRefit();
 }
 // foto del pudú con un traje, para las tarjetas del armario (lienzo aparte; no toca el del juego)
 let SNAPB = false;   /* sacando fotos: no dibujar en el lienzo a la vista */
@@ -623,7 +626,7 @@ export function helperSnap(id, px = 256) {
   try {
     if (!SR) { SR = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); SR.outputColorSpace = THREE.SRGBColorSpace; SR.toneMapping = THREE.ACESFilmicToneMapping; SR.toneMappingExposure = .8; SR.setClearColor(0, 0); SC = new THREE.PerspectiveCamera(30, 1, .1, 50); }
     SR.setPixelRatio(1); SR.setSize(px, px, false);
-    const was = OUTFIT, pet = PETON; if (pet) { petGive(); PETON = null; } SNAPB = true; helperOutfit(id);
+    const was = OUTFIT, pet = PETON; if (pet) { petGive(); PETON = null; } SNAPB = true; helperOutfit(id); lookTick(SNAPT, 0);
     if (!SNAPN) { st.base = 'calm'; st.temp = null; for (const k in st.w) st.w[k] = k === 'calm' ? 1 : 0; st.talk = 0; st.act = null; st.hold = false; st.holdW = 0; st.pace = st.paceS = 0;
       for (let i = 0; i < 40; i++) helperTick(SNAPT + i / 30, 1 / 30); }   /* calma y pose quieta antes de la foto */
     SNAPN++; P.drops.forEach(d => { d.m.visible = false; d.on = false; });
@@ -686,7 +689,8 @@ export function helperTick(t, dt) {
     st.faceS = ease(st.faceS, st.face, 6, dt);
     const { root, head, hinge, arms } = P;
     downT = Math.max(0, downT - dt); downV += ((downT > 0 ? 1 : 0) - downV) * Math.min(1, dt * (downT > 0 ? 9 : 4));
-    root.position.set(o.x, o.y + beatY(dt) - downV * 2.2, 0);
+    const gz = Math.max(0, lookNow().fat); root.scale.setScalar(1 - gz * .14);   /* con guata se corre y se achica un poco: que quepa en su recuadro */
+    root.position.set(o.x - gz * .2, o.y + gz * .22 + beatY(dt) - downV * 2.2, 0);
     root.rotation.set(o.rx, st.faceS * .62 + o.ry, o.rz);
     head.rotation.set(o.hx + st.mouth * .06, o.hy, o.hz);
     hinge.rotation.x = -(.06 + st.mouth * .6);   // la ranura de la boca nunca cierra del todo
@@ -694,7 +698,7 @@ export function helperTick(t, dt) {
     // brazos de tela: codo y muñeca con resorte (quedan colgando y rebotan)
     arms.forEach((a, i) => {
       const s = a.userData.s, z = i ? o.a1z : o.a0z, x = i ? o.a1x : o.a0x, e = i ? o.a1e : o.a0e, A = st.arm[i];
-      a.rotation.z = s * z; a.rotation.x = x;
+      a.rotation.z = s * (z + (P.armOut || 0)); a.rotation.x = x;
       if (A.px == null || dt <= 0) { A.px = x; A.pz = z; A.e = e; A.ev = 0; }
       const vx = dt > 0 ? (x - A.px) / dt : 0, vz = dt > 0 ? (z - A.pz) / dt : 0; A.px = x; A.pz = z;
       const n = Math.max(1, Math.ceil(dt / .008)), h = dt / n;
@@ -711,7 +715,8 @@ export function helperTick(t, dt) {
     st.blinkT -= dt;
     if (st.blinkT <= 0) { st.blink = .12; st.blinkT = 1.8 + Math.random() * 3.5; }
     if (st.blink > 0) st.blink -= dt;
-    const lid = st.blink > 0 ? 1.45 : o.lid;
+    lookTick(t, dt);
+    const lid = st.blink > 0 ? 1.45 : Math.min(1.1, o.lid + (P.tired || 0) * .55);
     P.eyes.forEach((e, i) => { const s = i ? 1 : -1, K = P.eyeK && P.eyeK[i]; e.scale.set(o.eyeS * (K ? K[0] : 1), o.eyeS * (K ? K[1] : 1), o.eyeS); e.rotation.z = -s * o.slant + (K ? K[2] : 0); P.lids[i].rotation.x = lid; });
     if (P.otick) try { P.otick(t, dt, { mouth: st.mouth, mood: st.base, look: st.lookS, face: st.faceS }); } catch (e) { P.otick = null; console.warn('traje', e); }
     if (P.pose === 'alien') { P.glow.emissiveIntensity = .7 + .35 * Math.sin(t * 4); P.antArms.forEach((a, i) => { a.rotation.z = a.userData.rz + Math.sin(t * 3 + i * 1.7) * .12 - o.hz * .8; a.rotation.x = Math.sin(t * 2.3 + i) * .1 + st.mouth * .25; }); }
@@ -731,7 +736,7 @@ export function helperTick(t, dt) {
       const v = (o.y - st.py) / dt, acc = (v - st.pv) / dt; st.py = o.y; st.pv = v;
       const E = st.ear; E.v += (-120 * E.a - 7 * E.v + acc * .012 + st.mouth * 0) * dt; E.a += E.v * dt; E.a = Math.max(-.5, Math.min(.5, E.a));
     }
-    P.ears.forEach(g => { const s = g.userData.s; g.rotation.set(-.15, s * .25, -s * (1.0 + (P.earDrop || 0) + o.ear + o.flap + st.ear.a)); });
+    P.ears.forEach(g => { const s = g.userData.s; g.rotation.set(-.15, s * .25, -s * (1.0 + (P.earDrop || 0) + (P.sad || 0) * .5 + o.ear + o.flap + st.ear.a)); });
 
     // bocado
     P.morsel.visible = st.has;
