@@ -16,6 +16,7 @@ import { buildDecor } from './decor.js';
 import { step, rad } from './physics.js';
 import { mkMission, mProg, mGoal } from './missions.js';
 import { makeCode, readCode, applyCode } from './progreso.js';
+import { installUI } from './instalar.js';
 import { appShell } from './actualizar.js';
 import { parseReto, linkFor, shareText, buildImage, shareImage } from './share.js';
 import { rewarded } from './ads.js';
@@ -168,7 +169,7 @@ function startGame(mode, menuId, seed, target) {
 }
 
 /* ---------- pantallas ---------- */
-const MENU_SCREENS = ['title', 'more', 'menus', 'skins', 'stats', 'set', 'move', 'ward', 'pet'];
+const MENU_SCREENS = ['title', 'more', 'menus', 'skins', 'stats', 'set', 'move', 'inst', 'ward', 'pet'];
 /* pantallas bajas (iPhone dentro de claude.ai, navegador de WhatsApp): si un menú no cabe, se achica entero en vez de cortarse */
 function fitScr() {
   const sc = document.querySelector('.scr.on'), d = sc?.firstElementChild; if (!d) return; if (sc.id === 's-pet') return; if (sc.id === 's-ward') { d.style.zoom = ''; return; }   /* el armario se recorre con el dedo */
@@ -187,7 +188,7 @@ function show(name) {
   if (name === 'play' && (D.gripH || 0) < 3) { const gs = [...document.querySelectorAll('.stage>.shell,.stage>.rim,.stage>.pot')]; if (gs.length) { D.gripH = (D.gripH || 0) + 1; gs.forEach(g => g.classList.remove('hint')); void gs[0].offsetWidth; setTimeout(() => gs.forEach(g => g.classList.add('hint')), 900); } }   /* las primeras veces el mango se menea solo para que se note */
   if (name === 'pet') { AU.musMode?.('mascota'); AU.musIntensity?.(.5); }
   if (name === 'title' || name === 'menus') AU.musMode?.('bistro');   // portada y menús: vals de chef
-  if (['title', 'menus', 'play', 'skins', 'stats', 'set', 'move', 'ward', 'pet'].includes(name)) musStart(); else musStop();
+  if (['title', 'menus', 'play', 'skins', 'stats', 'set', 'move', 'inst', 'ward', 'pet'].includes(name)) musStart(); else musStop();
   if (name === 'title' || name === 'over' || name === 'win') setTimeout(wardCheck, name === 'win' ? 3300 : 700);   /* ¿se ganó un traje nuevo? */
 }
 // Portada: los dos títeres en sus teatritos; el pudú cocina apurado y el chef lo reta y le da cucharazos de títere.
@@ -404,6 +405,7 @@ $('seasonS').onchange = e => { D.prefs.season = e.target.value; save(); applySea
     const o = await readCode($('mvTxt').value); if (!o) return say('Ese código no está completo. Cópialo de nuevo.');
     arm = o; $('mvGo').textContent = 'Toca otra vez para traerlo'; say('Reemplaza lo que hayas jugado aquí.'); };
 }
+installUI({ show, click: () => SFX.click() });
 let wipeArm = false;
 $('wipeB').onclick = () => {
   if (!wipeArm) { wipeArm = true; $('wipeB').textContent = 'Toca otra vez para borrar todo'; setTimeout(() => { wipeArm = false; $('wipeB').textContent = 'Borrar mis datos'; }, 4000); return; }
