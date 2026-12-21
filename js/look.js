@@ -38,7 +38,7 @@ export function lookInit(three, p, mk) {
 }
 
 // los datos cambiaron. now = sin transición (al abrir o al volver al juego)
-export function lookSet(D, now) { if (!B) return; tgt = lookOf(D) || { ...NONE }; if (now) { KS.forEach(k => cur[k] = tgt[k]); cur.lvl = tgt.lvl; cur.al = tgt.al; done = ''; draw(); } }
+export function lookSet(D, now) { if (!B) return; cur.src = D; tgt = lookOf(D) || { ...NONE }; if (now) { KS.forEach(k => cur[k] = tgt[k]); cur.lvl = tgt.lvl; cur.al = tgt.al; done = ''; draw(); } }
 // cambió la ropa o la escena: hay piezas nuevas que ajustar
 export function lookRefit() { if (!B) return; list = null; done = ''; }
 export function lookFur() { if (!B) return; base = {}; for (const k of ['fur', 'furD', 'tan', 'ear']) base[k] = P.M[k].color.clone(); lookRefit(); }
@@ -77,12 +77,12 @@ function draw() {
   P.head.scale.set(1 + f * .1, 1, 1 + f * .05);
   B.jowl.forEach(o => { o.visible = f > .08; o.scale.set(.09 + f * .1, .08 + f * .085, .09 + f * .09); }); B.chin.visible = f > .3; B.chin.scale.set(.16 + f * .14, .05 + f * .07, .14 + f * .1);
   B.blush.forEach(o => { o.visible = cur.blush > .05; const s = .55 + cur.blush * .45; o.scale.set(.085 * s, .058 * s, .012); }); B.pink.opacity = .35 + cur.blush * .45;
-  B.bags.forEach(o => { o.visible = cur.bags > .08; o.children[1].visible = cur.bags > .55; });
+  B.bags.forEach((o, i) => { const m = P.sp === 'mono' ? 1.13 : 1; o.position.copy(P.eyes[i].position).multiplyScalar(m); o.position.y = P.eyes[i].position.y + (m > 1 ? .02 : 0); o.visible = cur.bags > .08; o.children[1].visible = cur.bags > .55; });
   B.mud.forEach((o, i) => { o.visible = cur.dirt > .08 + i * .1; const [x, y, z] = o.userData.p0; if (o.parent === P.root) { const k = wide(y); o.position.set(x * k, y, z * k); } });
   B.leaf.forEach((o, i) => { o.visible = cur.leaf > i + .5; });
   B.cur.forEach((o, i) => { o.visible = cur.hurt > [.05, .35, .7][i]; });
   if (base) { const d = cur.dirt * .55; for (const k in base) P.M[k].color.copy(base[k]).lerp(MUDC ||= new THREE.Color(0x4a3420), k === 'ear' ? d * .6 : d); }
-  if (tgt.lvl) { const l = cur.lvl, an = .75 + Math.min(12, l) * .13; P.antlers.forEach(a => a.scale.set(1 + l * .03, an * 1.25, 1 + l * .03)); P.M.antler.color.set(0xe6cf9f).lerp(new THREE.Color(cur.al < 0 ? 0x5a1a14 : 0xffe9a8), Math.abs(cur.al) * .8); }
+  if (!tgt.lvl) { P.antlers.forEach(a => a.scale.set(1, 1, 1)); P.M.antler.color.set(P.antC || 0xe6cf9f); } else { const l = cur.lvl, an = P.sp === 'mono' ? .8 + Math.min(12, l) * .045 : .75 + Math.min(12, l) * .13; P.antlers.forEach(a => a.scale.set(1 + l * .03, an * 1.25, 1 + l * .03)); P.M.antler.color.set(P.antC || 0xe6cf9f).lerp(new THREE.Color(cur.al < 0 ? 0x5a1a14 : 0xffe9a8), Math.abs(cur.al) * .8 * (P.antK || 1)); }
   P.sad = cur.sad; P.tired = cur.bags;
 }
 let MUDC = null;

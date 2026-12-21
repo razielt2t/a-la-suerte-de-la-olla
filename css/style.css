@@ -1483,6 +1483,11 @@ body:not(.menu):not(.ttl) .stage>.rim::after{content:'';position:absolute;left:-
 .ptback:active{transform:translateY(3px);box-shadow:0 1px 0 #2b1408}
 .ptback svg{width:28px;height:28px;fill:none;stroke:#2b1408;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
 .ptlvl{right:12px;border-radius:50%;background:conic-gradient(#ff4d6d calc(var(--v,0)*1%),#fff3dc 0);border:4px solid #2b1408;box-shadow:0 4px 0 #2b1408;display:grid;place-items:center;box-sizing:border-box}
+.ptsp{position:absolute;top:calc(78px + var(--sat));right:12px;width:52px;height:52px;z-index:3;border-radius:50%;background:radial-gradient(circle at 50% 38%,#fff6dc,#f0c77a 70%);border:4px solid #2b1408;box-shadow:0 4px 0 #2b1408;padding:0;min-height:0;display:block}
+.ptsp:active{transform:translateY(3px);box-shadow:0 1px 0 #2b1408}
+.ptsp span{position:absolute;inset:0;border-radius:50%;overflow:hidden}.ptsp img{position:absolute;left:-42%;top:-46%;width:190%;height:190%}.ptsp img:not([src]){display:none}
+.ptsp i{position:absolute;right:-9px;bottom:-7px;width:24px;height:24px;border-radius:50%;background:#1f9e55;border:3px solid #2b1408;display:grid;place-items:center;box-sizing:border-box}
+.ptsp i svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
 .ptlvl svg{width:36px;height:36px;fill:#ff4d6d;stroke:#2b1408;stroke-width:2;grid-area:1/1}
 .ptlvl b{grid-area:1/1;font:400 17px/1 'Lilita One',system-ui,sans-serif;color:#fff;-webkit-text-stroke:4px #2b1408;paint-order:stroke fill;margin-top:-3px}
 .ptdock{position:absolute;left:0;right:0;bottom:calc(10px + var(--sab));display:flex;justify-content:center;gap:clamp(6px,2vw,14px);z-index:3;padding:0 8px;pointer-events:none}
@@ -1516,7 +1521,7 @@ body:not(.menu):not(.ttl) .stage>.rim::after{content:'';position:absolute;left:-
 .ptbub img{width:52px;height:52px;object-fit:contain}.ptbub i{font-size:20px;font-style:normal}
 @keyframes ptpop{0%{opacity:0}100%{opacity:1}}
 .ptcap{position:absolute!important;left:50%;top:calc(76px + var(--sat));transform:translate(-50%,-12px);z-index:3;max-width:min(88vw,460px)!important;width:max-content;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .25s cubic-bezier(.2,1.6,.4,1);font:400 21px/1.2 'Lilita One',system-ui,sans-serif;color:#fff;-webkit-text-stroke:5px #2b1408;paint-order:stroke fill}
-.ptcap.on{opacity:1;transform:translate(-50%,0)}
+.ptcap{max-width:min(calc(100vw - 150px),460px)!important}.ptcap.on{opacity:1;transform:translate(-50%,0)}
 .ptbig{position:absolute;left:0;right:0;top:19%;z-index:3;text-align:center;pointer-events:none;opacity:0;font:400 clamp(38px,11vw,72px)/1.05 'Lilita One',system-ui,sans-serif;color:#ffce4a;-webkit-text-stroke:9px #2b1408;paint-order:stroke fill}
 .ptbig.on{animation:ptbig 1.9s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes ptbig{0%{opacity:0;transform:scale(.4) rotate(-6deg)}16%{opacity:1;transform:scale(1.06) rotate(-2deg)}24%,78%{opacity:1;transform:scale(1) rotate(-2deg)}100%{opacity:0;transform:scale(.96) translateY(-16px)}}
@@ -1528,7 +1533,8 @@ body:not(.menu):not(.ttl) .stage>.rim::after{content:'';position:absolute;left:-
 @keyframes ptwet{0%{transform:scale(0)}8%{transform:scale(1.15)}14%,45%{transform:none;opacity:1}100%{transform:translateY(22vh) scaleY(1.35);opacity:0}}
 @media(max-height:560px){.ptdock button{width:52px}.ptdock small{display:none}.pttray{bottom:calc(66px + var(--sab));padding:8px 14px}.pttray button{width:54px;height:54px;border-radius:15px}.ptcap{top:14px}.ptbtn button{width:84px;height:84px}}
 @media(prefers-reduced-motion:reduce){.ptdock button.low span,.ptcanvas.kn{animation:none}}
-.pt.fight .ptdock,.pt.fight .pttray,.pt.fight .ptlvl{display:none}
+.pt.fight .ptcap{max-width:min(88vw,460px)!important}
+.pt.fight .ptdock,.pt.fight .pttray,.pt.fight .ptlvl,.pt.fight .ptsp{display:none}
 .ptfight{position:absolute;inset:0;z-index:3;pointer-events:none}
 .ptvs{position:absolute;left:74px;right:12px;top:calc(12px + var(--sat));display:flex;gap:8px}
 .ptvs i{flex:1;display:flex;align-items:center;min-width:0}

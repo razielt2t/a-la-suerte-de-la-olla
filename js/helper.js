@@ -16,6 +16,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 import { OUTFITS } from './outfits.js';
 import { lookInit, lookSet, lookFur, lookRefit, lookTick, lookNow } from './look.js';
+import { monoInit, setSpecies, monoDress, monoTick, spNow } from './mono.js';
 let FC = 0;
 const MOB = matchMedia('(pointer: coarse)').matches || innerWidth < 760;   // celular: menos resolución y sombras más livianas
 
@@ -143,15 +144,15 @@ function build() {
   const head = new THREE.Group(); head.position.set(0, 1.37, .03); root.add(head); P.head = head;
   const tc = Math.acos(YM / HR);
   head.add(mesh(new THREE.SphereGeometry(HR, 28, 8, 0, Math.PI * 2, tc, Math.PI - tc), M.fur));     // mentón
-  head.add(mesh(hemiD, M.tan, [0, YM, .25], [.27, .11, .22]));                                     // hocico de abajo
+  head.add(P.muzD = mesh(hemiD, M.tan, [0, YM, .25], [.27, .11, .22]));                                     // hocico de abajo
   head.add(mesh(ball, M.mouth, [0, YM, .02], [.405, .05, .415]));                                    // piso de la boca
   P.tongue = mesh(ball, M.tongue, [0, YM + .015, .2], [.14, .04, .16]); head.add(P.tongue);
   const hinge = new THREE.Group(); hinge.position.set(0, YM, -.2); head.add(hinge); P.hinge = hinge;
   const up = new THREE.Group(); up.position.set(0, -YM, .2); hinge.add(up); P.up = up;            // coords = cabeza
   up.add(mesh(new THREE.SphereGeometry(HR, 28, 16, 0, Math.PI * 2, 0, tc), M.fur));                // cráneo
-  up.add(mesh(hemi, M.tan, [0, YM, .25], [.28, .16, .23]));                                         // hocico de arriba
+  up.add(P.muz = mesh(hemi, M.tan, [0, YM, .25], [.28, .16, .23]));                                         // hocico de arriba
   up.add(mesh(ball, M.mouth, [0, YM, .02], [.405, .05, .415]));                                       // paladar
-  up.add(mesh(ball, M.nose, [0, YM + .12, .45], [.08, .055, .05]));                                // nariz negra
+  up.add(P.nose = mesh(ball, M.nose, [0, YM + .12, .45], [.08, .055, .05]));                                // nariz negra
 
   // ojos: media pelota brillante + pupila de fieltro + párpado de fieltro (domo que rota) + ceja
   P.eyes = []; P.pupils = []; P.lids = []; P.brows = [];
@@ -333,7 +334,7 @@ export function initHelper(canvas) {
     const fill = new THREE.DirectionalLight(0xffeedd, .22); fill.position.set(-1.8, 1, 3); S.add(fill);   // relleno: caras amables
     sp.castShadow = true; sp.shadow.mapSize.set(MOB ? 512 : 1024, MOB ? 512 : 1024); sp.shadow.bias = -.0006; sp.shadow.radius = 4; S.add(sp, sp.target);
     const r = new THREE.DirectionalLight(0xfff0d8, 1.3); r.position.set(-1.8, 1.6, -2.5); S.add(r); const r2 = new THREE.DirectionalLight(0xfff0d8, .9); r2.position.set(1.8, 1.2, -2.5); S.add(r2);   // borde de luz a los dos lados (igual que los comensales)   // contraluz fría y suave
-    build(); lookInit(THREE, P, mesh);
+    build(); monoInit(THREE, P, mesh, taper); lookInit(THREE, P, mesh);
     S.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     ok = true; loadOutfits();   /* los trajes del armario cargan aparte */
     return true;
@@ -586,8 +587,15 @@ export function helperOutfitLoad(id) {
 }
 async function loadOutfits() { P.outfit = P.outfit || {}; await helperOutfitLoad(OUTFIT); outfitsReady = true; }
 function setFur(c) { for (const k in P.furDef) { const m = P.M[k], col = (c && c[k] != null ? c[k] : P.furDef[k]); m.color.set(col); m.sheenColor.set(col).lerp(_W, .45); } }
-export function helperOutfit(id) { dress(id); lookFur(); }   /* la ropa nueva también se ajusta a la guata */
+const STAGE = ['fur', 'furD', 'tan', 'ear'];
+export function helperOutfit(id) { dress(id); monoDress(OUTFIT);
+  if (spNow() === 'mono') for (const k of STAGE) { const m = P.M[k]; m.sheenColor.copy(m.color).multiplyScalar(PETON ? .8 : .25); if (!PETON) m.color.multiplyScalar(OUTFIT === 'oro' || FANT.includes(OUTFIT) ? .7 : k === 'tan' ? .3 : k === 'ear' ? .36 : .28); }   /* el foco del teatro lavaba a blanco la cara del mono */
+  lookFur(); }   /* la ropa nueva también se ajusta a la guata */
 export const helperBody = (D, now) => lookSet(D, now);   // cómo está el pudú según «Tu pudú» (js/look.js)
+export const helperSpecies = sp => { if (ok) { setSpecies(sp); helperOutfit(OUTFIT); } };   // pudú o mono (js/mono.js)
+export function helperSpSnap(sp, D, id) {   // retrato de cualquiera de los dos, sin cambiar el que está puesto
+  if (!ok) return null; const was = spNow(), wo = OUTFIT, wd = lookNow().src; setSpecies(sp); lookSet(D, true); const u = helperSnap(id || 'aprendiz', 160); setSpecies(was); lookSet(wd, true); helperOutfit(wo); return u;
+}
 function dress(id) {
   if (!OUTFITS.some(o => o.id === id)) id = 'aprendiz'; OUTFIT = id; if (!ok || !P.cos) return;
   helperCostume(FANT.includes(id) ? id : '');   /* deja todo como el aprendiz (o arma el disfraz de fantasía) */
@@ -612,11 +620,11 @@ let PETON = null;   /* { par: grupo de la escena de la mascota, off(), on() } */
 export const petRig = () => ok ? { R, P, cv, mesh, MOB } : null;
 export function petTake(h) {
   if (!ok) return; PETON = h; h.par.add(P.root); P.torso.visible = false; if (P.knife) P.knife.visible = false; P.morsel.visible = false;
-  st.has = st.hold = false; st.act = null; h.on?.(); lookRefit();
+  st.has = st.hold = false; st.act = null; h.on?.(); helperOutfit(OUTFIT);
 }
 export function petGive() {
   if (!PETON) return; PETON.off?.(); PETON = null; S.add(P.root); P.torso.visible = true;
-  P.root.position.set(0, 0, 0); P.root.rotation.set(0, 0, 0); P.root.scale.set(1, 1, 1); szBad = true; st.hold = true; st.has = true; lookRefit();
+  P.root.position.set(0, 0, 0); P.root.rotation.set(0, 0, 0); P.root.scale.set(1, 1, 1); szBad = true; st.hold = true; st.has = true; helperOutfit(OUTFIT);
 }
 // foto del pudú con un traje, para las tarjetas del armario (lienzo aparte; no toca el del juego)
 let SNAPB = false;   /* sacando fotos: no dibujar en el lienzo a la vista */
@@ -715,7 +723,7 @@ export function helperTick(t, dt) {
     st.blinkT -= dt;
     if (st.blinkT <= 0) { st.blink = .12; st.blinkT = 1.8 + Math.random() * 3.5; }
     if (st.blink > 0) st.blink -= dt;
-    lookTick(t, dt);
+    lookTick(t, dt); monoTick(t);
     const lid = st.blink > 0 ? 1.45 : Math.min(1.1, o.lid + (P.tired || 0) * .55);
     P.eyes.forEach((e, i) => { const s = i ? 1 : -1, K = P.eyeK && P.eyeK[i]; e.scale.set(o.eyeS * (K ? K[0] : 1), o.eyeS * (K ? K[1] : 1), o.eyeS); e.rotation.z = -s * o.slant + (K ? K[2] : 0); P.lids[i].rotation.x = lid; });
     if (P.otick) try { P.otick(t, dt, { mouth: st.mouth, mood: st.base, look: st.lookS, face: st.faceS }); } catch (e) { P.otick = null; console.warn('traje', e); }

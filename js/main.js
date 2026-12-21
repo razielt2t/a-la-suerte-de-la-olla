@@ -11,7 +11,7 @@ import * as AU from './audio.js';
 // si la olla siguiera ese alto, se reajustaría a cada rato. Solo se recalcula al girar el teléfono o cambiar el ancho.
 { let w0 = 0, land = null; const fixVh = () => { const l = innerWidth > innerHeight; if (Math.abs(innerWidth - w0) > 40 || l !== land) { w0 = innerWidth; land = l; document.documentElement.style.setProperty('--vh0', innerHeight + 'px'); } }; fixVh(); addEventListener('resize', fixVh); addEventListener('orientationchange', () => setTimeout(() => { w0 = 0; fixVh(); }, 300)); }
 const { aInit, setOn, suspend, musStart, musStop, SFX } = AU;
-const sfx = (k, ...a) => { try { (SFX[k] || SFX.combo)(...a); } catch (e) { } };
+const sfx = (k, ...a) => { if (k === 'voice' && a[0] !== 'chef' && D.sp === 'mono') a[0] = 'mono'; try { (SFX[k] || SFX.combo)(...a); } catch (e) { } };
 import { buildDecor } from './decor.js';
 import { step, rad } from './physics.js';
 import { mkMission, mProg, mGoal } from './missions.js';
@@ -315,12 +315,22 @@ function wardHint(el) {   /* en la pantalla de fin: cuánto falta para el próxi
 }
 /* ---------- «Tu pudú»: modo mascota (js/pet.js). Se carga recién al entrar ---------- */
 let PET = null, petBusy = false;
+/* pudú o mono (js/mono.js): cada uno con su propia mascota guardada; la ropa y el avance se comparten */
+const spName = () => D.sp === 'mono' ? 'mono' : 'pudú';
+function spTexts() {
+  const m = D.sp === 'mono', set = (id, n) => { const o = OUTFITS.find(x => x.id === id); if (o) o.name = n; }; set('superpudu', m ? 'Súper Mono' : 'Súper Pudú'); set('oro', m ? 'Mono de Oro' : 'Pudú de Oro');
+  T_LINES[0] = `¡Más rápido, ${spName()}!`; $('petB').firstChild.textContent = `Tu ${spName()}`; document.querySelector('#s-ward h2').textContent = `Armario del ${spName()}`; const l = document.querySelector('#helperCard small'); if (l) l.textContent = m ? 'Pancho, el mono ayudante' : 'Pancracio, el pudú ayudante';
+}
+function pickSp(sp) {
+  if (sp === D.sp) return; D.pets[D.sp] = D.pet; D.sp = sp; D.pet = D.pets[sp] || {}; delete D.pets[sp]; if (D.pet.v) D.pet.t = Date.now();   /* el que espera no pasa hambre */
+  for (const k in SNAP) delete SNAP[k]; HP?.helperSpecies?.(sp); HP?.helperBody?.(D.pet, true); spTexts(); wardTitle(); save(); track('sp', { sp });
+}
 function petFoods(cb) {   /* despensa: 12 comidas de las recetas que ya abriste, distintas cada día */
   const ms = ALL.slice(0, unlocked()), k = dayIndex(today), pickM = [...new Set([0, 1, 2].map(i => ms[(k * 3 + i) % ms.length]))], per = Math.ceil(12 / pickM.length), L = [];
   const step = i => { if (scr !== 'pet') return; const m = pickM[i]; if (!m) return; try { const u = spritesFor(m.id).URLS; m.items.map((it, j) => ({ id: m.id + j, name: it.n, url: u[j] })).slice(2, 2 + per).forEach(f => f.url && L.push(f)); } catch (e) { console.warn('despensa', e); } cb([...L]); setTimeout(() => step(i + 1), 60); };
   setTimeout(() => step(0), 30);
 }
-const petApi = { D, RM, save, mus: m => AU.musMode?.(m), ix: x => AU.musIntensity?.(x),
+const petApi = { pickSp, spSnap: sp => { const u = HP?.helperSpSnap?.(sp, sp === D.sp ? D.pet : D.pets[sp], D.outfit); HP?.helperSnapDone?.(); return u; }, D, RM, save, mus: m => AU.musMode?.(m), ix: x => AU.musIntensity?.(x),
   chef: () => CH?.chefRig?.() || null, chefTake: g => CH.chefTake(g), chefGive: () => CH.chefGive(), persona: id => CH.chefPersona(id, true), foes: () => ALL.map((m, i) => ({ id: m.id, name: m.name, i, ok: i < unlocked() || !!(i && D.pet.wins?.[ALL[i - 1].id]) })),   /* se abren con las recetas o ganándole al anterior */
   sfx, buzz: n => buzz(n), exit: () => show('title'), foods: petFoods, take: h => HP.petTake(h), give: () => HP.petGive(), wear, outfitNow: () => D.outfit,
   outfits: () => OUTFITS.map(o => { const p = wState(o); return { ...o, ...p, on: o.id === D.outfit, nw: p.ok && !D.wlook.includes(o.id), img: SNAP[o.id] }; }),
@@ -365,7 +375,7 @@ function wPop() {
 }
 function wPopShow(o) {
   const u = snapOf(o.id), el = document.createElement('div'); el.className = 'wpop';
-  el.innerHTML = `<div class="wpc"><p class="wpk">¡Nuevo traje para tu pudú!</p><div class="wpimg"><i class="wray"></i>${u ? `<img alt="" src="${u}">` : ''}</div><h3>${o.name}</h3><p>${o.txt}</p><button class="big" data-a="on">¡Me lo pongo!</button><button class="sm" data-a="no">Después</button></div>`;
+  el.innerHTML = `<div class="wpc"><p class="wpk">¡Nuevo traje para tu ${spName()}!</p><div class="wpimg"><i class="wray"></i>${u ? `<img alt="" src="${u}">` : ''}</div><h3>${o.name}</h3><p>${o.txt}</p><button class="big" data-a="on">¡Me lo pongo!</button><button class="sm" data-a="no">Después</button></div>`;
   document.body.appendChild(el); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
   try { SFX.jackpot?.(); } catch (e) { } buzz([30, 40, 70]); try { flagBurst(); } catch (e) { }
   el.querySelectorAll('[data-a]').forEach(b => b.onclick = e => { e.stopPropagation(); SFX.click(); if (b.dataset.a === 'on') { wear(o.id); D.wlook.includes(o.id) || D.wlook.push(o.id); save(); } el.classList.remove('on'); setTimeout(() => { el.remove(); if (scr === 'title') wardTitle(); wPop(); }, 320); });
@@ -409,7 +419,7 @@ installUI({ show, click: () => SFX.click() });
 let wipeArm = false;
 $('wipeB').onclick = () => {
   if (!wipeArm) { wipeArm = true; $('wipeB').textContent = 'Toca otra vez para borrar todo'; setTimeout(() => { wipeArm = false; $('wipeB').textContent = 'Borrar mis datos'; }, 4000); return; }
-  wipe(); S = null; HP?.helperOutfit?.(D.outfit); HP?.helperBody?.(D.pet, true); applySkin(); applySeason(); setMenu(D.menu); prefUI(); wipeArm = false; $('wipeB').textContent = 'Datos borrados'; track('wipe');
+  wipe(); S = null; for (const k in SNAP) delete SNAP[k]; HP?.helperSpecies?.(D.sp); spTexts(); HP?.helperOutfit?.(D.outfit); HP?.helperBody?.(D.pet, true); applySkin(); applySeason(); setMenu(D.menu); prefUI(); wipeArm = false; $('wipeB').textContent = 'Datos borrados'; track('wipe');
 };
 const buzz = ms => { if (D.prefs.vib) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
 
@@ -465,7 +475,7 @@ const chOne = () => { if (++chN < 2) return; requestAnimationFrame(() => request
 setTimeout(() => { chN = 9; document.body.classList.remove('chwait'); chOne.done = true; }, 7000);   /* por si uno no carga: igual se muestra el otro */
 import('./chef.js').then(m => { try { if (m.initChef($('chefc'))) { CH = m; CH.chefFace?.(1); if (S) CH.chefPersona?.(S.menu); } } catch (e) { } chOne(); }).catch(() => chOne());
 let sayT = 0, HP = null;
-import('./helper.js').then(m => { try { if (m.initHelper($('helperc'))) { HP = m; HP.helperFace?.(-1); HP.helperHold?.(true); HP.helperOutfit?.(D.outfit); HP.helperBody?.(D.pet, true); } } catch (e) { } chOne(); }).catch(() => chOne());
+import('./helper.js').then(m => { try { if (m.initHelper($('helperc'))) { HP = m; HP.helperFace?.(-1); HP.helperHold?.(true); HP.helperSpecies?.(D.sp); HP.helperOutfit?.(D.outfit); HP.helperBody?.(D.pet, true); } } catch (e) { } chOne(); }).catch(() => chOne());
 // Pancracio, el pudú: es tu personaje. Echa a la paila lo que sueltas y siente lo que pasa en el turno.
 let hpMood = '';
 let hpSaid = -9;
@@ -1277,7 +1287,7 @@ function mapHop(from, to) {
   if (to > ALL.length * 3 - 1) return Promise.resolve();
   const sfx = { whoosh: SFX.whoosh, pin: SFX.mapPin, step: SFX.mapStep, ready: SFX.mapReady, hop: SFX.mapHop, land: SFX.mapLand, arrive: SFX.mapArrive,
     fanfare: () => { SFX.mapArrive(); SFX.huifa(); }, music: d => SFX.mapMusic(d), musicStop: SFX.mapMusicStop };
-  const go = m => m.playMap(document.body, { menus: ALL.map(m => m.id), names: Object.fromEntries(ALL.map(m => [m.id, m.name])), from, to, outfit: D.outfit, fat: Math.max(0, ((D.pet?.fat ?? .15) - .15) / .85),
+  const go = m => m.playMap(document.body, { menus: ALL.map(m => m.id), names: Object.fromEntries(ALL.map(m => [m.id, m.name])), from, to, sp: D.sp, outfit: D.outfit, fat: Math.max(0, ((D.pet?.fat ?? .15) - .15) / .85),
     sfx, hold: true, curtain: getComputedStyle(document.body).backgroundColor || '#2a1812' }).catch(e => console.warn('mapa', e));
   return (WM ? go(WM) : import('./worldmap.js').then(m => { WM = m; return go(m); })).catch(() => { });
 }
@@ -1346,6 +1356,7 @@ $('goB').onclick = () => { askMotion(); SFX.click(); show('play'); seedPot(); ta
 $('inBack').onclick = $('fBack').onclick = () => { SFX.click(); choreEnd(); S.ended = true; renderMenus(); show('menus'); };
 $('retryB').onclick = () => { SFX.click(); startGame('level', S.menu, Math.floor(Math.random() * 1e9), S.L.idx); };
 // Al terminar, el pudú se acerca muchísimo a la cámara: llora a gritos si pierdes, se ríe de felicidad si ganas.
+spTexts();
 /* ---------- escena de la primera vez: el chef le pregunta al pudú, en serio (de mentira), si quiere ser el mejor chef del mundo ---------- */
 function storySeen() { try { return !!localStorage.getItem('paila-story'); } catch (e) { return true; } }
 function story(done, opt = {}) {
@@ -1370,7 +1381,7 @@ function story(done, opt = {}) {
     if (!who) { sub.className = 'ssub'; return; }
     sub.className = 'ssub on ' + who + ' l' + lv; sub.textContent = txt; void sub.offsetWidth; sub.classList.add('pop');
     try { if (who === 'chef') { CH.chefTalk?.(Math.min(2.2, .5 + txt.length * .05)); SFX.voice?.('chef', lv ? 'angry' : 'idle', Math.min(2, .45 + txt.length * .045)); }
-      else { HP.helperTalk?.(.35 + lv * .35); HP.helperMood?.(lv >= 2 ? 'cheer' : 'calm'); SFX.voice?.('helper', lv >= 1 ? 'cheer' : 'calm', .3 + lv * .5); } } catch (e) { }
+      else { HP.helperTalk?.(.35 + lv * .35); HP.helperMood?.(lv >= 2 ? 'cheer' : 'calm'); sfx('voice', 'pudu', lv >= 1 ? 'cheer' : 'calm', .3 + lv * .5); } } catch (e) { }
     if (who === 'pudu' && lv >= 1) { bd.classList.remove('jolt'); void bd.offsetWidth; bd.classList.add('jolt'); buzz(lv * 25); }
   };
   const clunk = () => { try { SFX.thud?.(1); } catch (e) { } buzz(25); };
@@ -1378,7 +1389,7 @@ function story(done, opt = {}) {
   const ws = [.35, -.35];   /* el chef mira a la derecha y el pudú a la izquierda: de 3/4 cada uno */
   const SH = [
     { ms: 1500, bg: 'dark', c: ['wideL', 'brightness(.1)'], h: ['wideR', 'brightness(.1)'], go() { CH.chefCam?.(null); HP.helperCam?.(null); tms.push(setTimeout(() => { if (over) return; bd.querySelector('.sspot.l').classList.add('on'); put(ch, { filter: 'none' }); clunk(); }, 700)); } },
-    { ms: 1700, bg: 'chef', c: ['full'], go() { CH.chefCam({ d: 10, yaw: ws[0] + .15, pitch: -.3, ty: -.3 }, { d: 8, yaw: ws[0], pitch: -.26, ty: -.2 }, 1.7); say('chef', 'Pudú.'); } },
+    { ms: 1700, bg: 'chef', c: ['full'], go() { CH.chefCam({ d: 10, yaw: ws[0] + .15, pitch: -.3, ty: -.3 }, { d: 8, yaw: ws[0], pitch: -.26, ty: -.2 }, 1.7); say('chef', D.sp === 'mono' ? 'Mono.' : 'Pudú.'); } },
     { ms: 1300, bg: 'pudu', h: ['full'], go() { HP.helperCam({ d: 5.2, yaw: ws[1], pitch: .04, ty: -.25 }, { d: 4.6, yaw: ws[1] - .05, pitch: .04, ty: -.22 }, 1.3); clunk(); say(); HP.helperLook?.(-1); } },
     { ms: 2100, bg: 'pudu', c: ['otsFG', 'blur(3px) brightness(.55)'], h: ['otsBG'], go() { CH.chefCam({ d: 7, yaw: -2.1, pitch: .05, ty: -.2 }, { d: 6.6, yaw: -2.15, pitch: .05, ty: -.2 }, 2.1); HP.helperCam({ d: 5.8, yaw: ws[1] - .1, pitch: .02, ty: -.25 }, { d: 5.3, yaw: ws[1] - .1, pitch: .02, ty: -.25 }, 2.1); say('chef', '¿Quieres cocinar?'); } },
     { ms: 1200, bg: 'pudu', h: ['full'], go() { HP.helperCam({ d: 4.4, yaw: ws[1], pitch: .03, ty: -.22 }, { d: 4.2, yaw: ws[1], pitch: .03, ty: -.22 }, 1.2); say('pudu', 'Sí.', 0); } },

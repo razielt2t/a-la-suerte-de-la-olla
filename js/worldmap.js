@@ -902,10 +902,28 @@ function buildPudu(W) {
     const p = new THREE.Group(); p.position.set(.22 * sx, .1, -.02); p.scale.x = sx;
     p.add(new THREE.Mesh(earGeo, M.vc)); head.add(p); return p;
   });
+  // el mono: mismas piezas animadas, otra cara (js/mono.js)
+  const sp = { pudu: [rig.children[0], head.children[0], ...ears.map(e => e.children[0])] }, B2 = '#6b4430', T2 = '#f2cfa4';
+  const bodyM = subMesh({ M }, b => {
+    b.add(G.sph, B2, [0, .3, 0], 0, [.5, .5, .46]); b.add(G.sph, '#fffdf7', [0, .29, .12], 0, [.44, .42, .3]);
+    for (const x of [-.07, .07]) b.add(G.box, '#9cc4e8', [x, .28, .265], 0, [.035, .22, .02]);
+    b.add(G.tor, '#fffdf7', [0, .49, .03], [Math.PI / 2 - .3, 0, 0], [.38, .38, .5]);
+    for (const [x, z] of [[-.11, .08], [.11, .08]]) { b.add(G.cyl8, B2, [x, .09, z], 0, [.1, .16, .1]); b.add(G.sph, T2, [x, .03, z + .04], 0, [.13, .07, .19]); }
+    for (let i = 0; i < 9; i++) { const a = i / 8; b.add(G.sph, B2, [-.1 - Math.sin(a * 2.4) * .26, .2 + a * .42, -.24 - Math.sin(a * 3) * .08], 0, .085 - a * .02); }
+    for (const x of [-.2, .2]) { b.add(G.sph, B2, [x, .32, .1], [0, 0, x > 0 ? .4 : -.4], [.1, .2, .1]); b.add(G.sph, T2, [x * 1.2, .23, .13], 0, .09); }
+  });
+  const headM = subMesh({ M }, b => {
+    b.add(G.sph, B2, [0, 0, 0], 0, [.58, .55, .55]); for (const x of [-.1, .1]) b.add(G.sph, T2, [x, .04, .13], 0, [.27, .29, .3]);
+    b.add(G.sph, T2, [0, -.1, .2], 0, [.36, .24, .26]); for (const x of [-.022, .022]) b.add(G.sph, '#3a2018', [x, -.05, .325], 0, [.025, .02, .02]);
+    b.add(G.box, '#8a3a3a', [0, -.13, .325], 0, [.12, .014, .012]);
+  });
+  rig.add(bodyM); head.add(headM); sp.mono = [bodyM, headM];
+  const earM = subMesh({ M }, b => { b.add(G.sph, B2, [.1, -.06, 0], 0, [.24, .24, .08]); b.add(G.sph, '#f6b8a0', [.1, -.06, .03], 0, [.16, .16, .04]); }).geometry;
+  for (const e of ears) { const o = new THREE.Mesh(earM, M.vc); e.add(o); sp.mono.push(o); }
   root.scale.setScalar(PUDU_S / 1.25);   // modelo mide ~1.25 con gorro
   const shadow = new THREE.Mesh(track0(W, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), track0(W, new THREE.MeshBasicMaterial({ map: M.blob, color: '#3b2a55', transparent: true, opacity: .38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })));
   shadow.renderOrder = 2;
-  return { root, rig, head, eyes, ears, hat, hatMat, shadow, ear: 0, earV: 0 };
+  return { sp, root, rig, head, eyes, ears, hat, hatMat, shadow, ear: 0, earV: 0 };
 }
 function track0(W, o) { W.track.push(o); return o; }
 
@@ -931,8 +949,9 @@ function makePlan(W, opt, rm) {
 }
 
 // ───────────────────────── estado por reproducción ─────────────────────────
-function resetWorld(W, P, outfit, fat = 0) {
-  { const b = W.pud.rig.children[0]; if (b) b.scale.set(1 + fat * .4, 1, 1 + fat * .4); }   /* tan gordito como en «Tu pudú» */
+function resetWorld(W, P, outfit, fat = 0, sp = 'pudu') {
+  for (const k in W.pud.sp) W.pud.sp[k].forEach(o => { o.visible = k === (sp === 'mono' ? 'mono' : 'pudu'); });
+  for (const k in W.pud.sp) W.pud.sp[k][0].scale.set(1 + fat * .4, 1, 1 + fat * .4);   /* tan gordito como en «Tu pudú» */
   const c = new THREE.Color();
   for (let i = 0; i < NLV; i++) { W.nodeIM.setColorAt(i, c.set(i <= P.from ? '#ffc93c' : '#efe6d6')); W.nodeIM.setMatrixAt(i, _m.makeTranslation(W.nodePos[i])); }
   if (P.stay) W.nodeIM.setColorAt(P.to, c.set('#ffc93c'));
@@ -1297,7 +1316,7 @@ export function playMap(host, opt = {}) {
     R.setClearColor('#a9dcf2');
     resize();
     cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .5, 200);
-    resetWorld(W, P, opt.outfit, opt.fat || 0);
+    resetWorld(W, P, opt.outfit, opt.fat || 0, opt.sp);
     const S0 = { prevY: undefined, snd: (k, a) => { if (k === 'step') { if (a - lastStep < 2) return; lastStep = a; } play(k, a); } };
     Object.assign(S, S0);
     frame(W, P, S, 0, 1 / 60, cam);   // encuadre inicial: vista amplia

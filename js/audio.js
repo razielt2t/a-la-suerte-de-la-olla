@@ -120,17 +120,18 @@ export const SFX = {
   // who: 'chef' (hombre grave; enojado = más fuerte, áspero y con quiebres) o 'pudu' (agudo y rápido).
   // mood: 'idle' | 'happy' | 'angry' | 'hype' para el chef; 'calm' | 'nervous' | 'desperate' | 'cry' | 'laugh' | 'cheer' para el pudú.
   voice(who, mood, dur) {
-    if (!ok()) return; const c = A.c, t0 = c.currentTime + .01, chef = who === 'chef';
+    if (!ok()) return; const c = A.c, t0 = c.currentTime + .01, chef = who === 'chef', mono = who === 'mono';
     dur = Math.max(.25, Math.min(2.2, dur || .8));
     const angry = mood === 'angry', laugh = mood === 'laugh' || mood === 'cheer' || mood === 'happy' || mood === 'hype', cry = mood === 'cry', fast = mood === 'desperate' || mood === 'nervous';
     const VOW = [[730, 1090], [530, 1840], [270, 2290], [570, 840], [300, 870], [660, 1700]];
-    const base = chef ? (angry ? 122 : 104) : (cry ? 300 : fast ? 400 : 350), rate = chef ? (angry ? 6.4 : 5.2) : (laugh ? 7 : fast ? 10 : 8.5);
+    const base = chef ? (angry ? 122 : 104) : (cry ? 300 : fast ? 400 : 350) * (mono ? .84 : 1), rate = chef ? (angry ? 6.4 : 5.2) : (laugh ? 7 : fast ? 10 : 8.5) * (mono ? .82 : 1);
     const out = c.createGain(); out.gain.value = chef ? (angry ? .2 : .16) : .16; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = chef ? 1500 : 2600; lp.Q.value = .5; out.connect(lp).connect(A.s);
     let shp = null; if (chef && angry) { shp = c.createWaveShaper(); const cv = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; cv[i] = Math.tanh(x * 1.4); } shp.curve = cv; shp.connect(out); }
     let t = t0, n = 0; const end = t0 + dur;
     while (t < end - .05) {
-      const d = (1 / rate) * (.7 + Math.random() * .6), sd = Math.min(d * .92, end - t), v = laugh && !chef ? VOW[0] : VOW[Math.random() * VOW.length | 0];
+      const d = (1 / rate) * (.7 + Math.random() * .6), sd = Math.min(d * .92, end - t), v = mono ? (n % 4 < 2 && !cry ? VOW[4] : VOW[0]) /* u, u, a, a */ : laugh && !chef ? VOW[0] : VOW[Math.random() * VOW.length | 0];
       let f0 = base * (1 + (Math.random() - .5) * (chef ? .25 : .35));
+      if (mono && !cry) f0 = base * (n % 4 < 2 ? .8 : 1.5) * (1 + (Math.random() - .5) * .14);
       if (angry && n % 3 === 0) f0 *= 1.35;                       // acentos de reto
       const o = c.createOscillator(), g = c.createGain(); o.type = chef ? 'triangle' : 'square';
       o.frequency.setValueAtTime(f0, t);
@@ -141,7 +142,7 @@ export const SFX = {
       const pk = laugh ? .9 : 1; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(pk, t + (chef ? .035 : .015)); g.gain.setValueAtTime(pk * .8, t + sd * .6); g.gain.exponentialRampToValueAtTime(.0008, t + sd);
       v.forEach((fq, j) => { const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = fq * (chef ? .85 : 1.25); f.Q.value = (chef ? 2.5 : 6) + j * 2; o.connect(f).connect(g); }); if (chef) { const body = c.createGain(); body.gain.value = .35; o.connect(body).connect(g); }
       g.connect(shp || out); o.start(t); o.stop(t + sd + .03);
-      if (!laugh && Math.random() < (chef ? .25 : .45)) hiss(t, chef ? .035 : .05, chef ? 1800 : 4200, .02, out, 'bandpass');   // consonante
+      if (!laugh && !mono && Math.random() < (chef ? .25 : .45)) hiss(t, chef ? .035 : .05, chef ? 1800 : 4200, .02, out, 'bandpass');   // consonante
       if (laugh && !chef) hiss(t, .08, 3000, .04, out, 'bandpass');                                              // aire de la risa
       t += d; n++;
       if (!laugh && n % (3 + (Math.random() * 3 | 0)) === 0) t += .06 + Math.random() * .08;                     // pausa entre "palabras"

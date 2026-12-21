@@ -61,7 +61,7 @@ export function build(K) {
     sh.moveTo(-.13 * s, .12 * s); sh.quadraticCurveTo(0, .165 * s, .13 * s, .12 * s); sh.lineTo(.135 * s, .03 * s);
     sh.quadraticCurveTo(.125 * s, -.08 * s, 0, -.155 * s); sh.quadraticCurveTo(-.125 * s, -.08 * s, -.135 * s, .03 * s); sh.closePath(); return sh; };
   const SPAN = .4, uvOf = g => { const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / SPAN + .5, p.getY(i) / SPAN + .5); };
-  const emblemTex = canvas(256, 256, (x, w) => {
+  const emblem = L => canvas(256, 256, (x, w) => {
     const k = w / SPAN, X = v => (v / SPAN + .5) * w, Y = v => (.5 - v / SPAN) * w;
     x.fillStyle = '#ffc21a'; x.fillRect(0, 0, w, w);
     const path = s => { x.beginPath(); x.moveTo(X(-.13 * s), Y(.12 * s)); x.quadraticCurveTo(X(0), Y(.165 * s), X(.13 * s), Y(.12 * s)); x.lineTo(X(.135 * s), Y(.03 * s));
@@ -69,10 +69,11 @@ export function build(K) {
     path(.86); x.strokeStyle = '#d52232'; x.lineWidth = .012 * k; x.stroke();
     path(.97); x.strokeStyle = '#fff3a8'; x.lineWidth = .006 * k; x.stroke();                   // brillo del canto
     x.font = `900 ${.2 * k}px "Arial Black", Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.lineJoin = 'round'; x.strokeStyle = '#7a0c14'; x.lineWidth = .022 * k; x.strokeText('P', X(.008), Y(.0));
-    x.fillStyle = '#d52232'; x.fillText('P', X(.008), Y(.0));
+    x.lineJoin = 'round'; x.strokeStyle = '#7a0c14'; x.lineWidth = .022 * k; x.strokeText(L, X(.008), Y(.0));
+    x.fillStyle = '#d52232'; x.fillText(L, X(.008), Y(.0));
     x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.ellipse(X(-.06), Y(.085), .035 * k, .014 * k, -.3, 0, Math.PI * 2); x.fill();
   });
+  const emblemTex = emblem('P'), emblemM = emblem('M');   // M cuando lo usa el mono
   const bendChest = (g, cy, out) => { const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = cy + p.getY(i), r = torsoR(y) + .015 + out; p.setXYZ(i, x, y, Math.sqrt(Math.max(0, r * r - x * x))); }
     p.needsUpdate = true; g.computeVertexNormals(); return g; };
@@ -80,7 +81,7 @@ export function build(K) {
   const gBack = new THREE.ShapeGeometry(shield(1.14), 10); uvOf(gBack);
   b.add(mesh(bendChest(subdivide(gBack, .03), CY, .006), rojo));
   const gFront = new THREE.ShapeGeometry(shield(1), 10); uvOf(gFront);
-  b.add(mesh(bendChest(subdivide(gFront, .03), CY, .013), felt(0xffffff, { map: emblemTex, sheen: .5 })));
+  const crest = felt(0xffffff, { map: emblemTex, sheen: .5 }); b.add(mesh(bendChest(subdivide(gFront, .03), CY, .013), crest));
 
   // ---------- capa: plano subdividido que rodea la espalda; se deforma en tick ----------
   const NU = 14, NV = 18, Y0 = 1.03, Y1 = .1;
@@ -144,6 +145,7 @@ export function build(K) {
 
   return { cap: false, apron: false, scarf: false,
     tick(t, dt, st) {
+      crest.map = K.P.sp === 'mono' ? emblemM : emblemTex;
       const want = st && (st.mood === 'cheer' || st.mood === 'laugh') ? 1.7 : st && st.mood === 'desperate' ? 1.3 : 1;
       gust += (want - gust) * Math.min(1, (dt || 0) * 2);
       shapeCape(t);

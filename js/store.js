@@ -15,7 +15,8 @@ const DEF = () => ({
   outfit: 'aprendiz',          // traje del pudú que eligió el jugador (js/outfits.js)
   wseen: ['aprendiz'],         // trajes cuyo aviso de desbloqueo ya se mostró
   wlook: ['aprendiz'],         // trajes ya vistos en el armario (los demás llevan «¡Nuevo!»)
-  pet: {},                     // modo mascota «Tu pudú» (js/pet.js)
+  pet: {},                     // modo mascota «Tu pudú» (js/pet.js): la del personaje elegido
+  sp: 'pudu', pets: {},        // personaje elegido (pudu | mono) y la mascota del que está esperando (js/mono.js)
   ord: 0,                      // semilla del orden de recetas de este jugador (0 = aún sin sortear)
   curve: 0,                    // versión de la curva de dificultad (al cambiarla se parte desde el 1-1 una vez)
 });
