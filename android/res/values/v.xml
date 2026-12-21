@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><string name="app_name">A la olla</string><color name="fondo">#f6a93b</color><color name="noche">#000000</color>
+<style name="T" parent="@android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">@color/noche</item><item name="android:statusBarColor">@color/noche</item><item name="android:navigationBarColor">@color/noche</item></style></resources>

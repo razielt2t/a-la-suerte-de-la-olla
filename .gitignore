@@ -1,0 +1,9 @@
+_dev/
+_archivo/
+map-test.html
+ROADMAP.md
+android/build/
+*.keystore
+*.jks
+clave.txt
+__pycache__/
