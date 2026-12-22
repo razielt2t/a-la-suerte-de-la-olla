@@ -911,26 +911,14 @@ function aimEnd(e) {
   const x0 = ax, go = () => { if (scr !== 'play' || !S || cool > 0) return; const n = S.b.length; ax = x0; drop(); const w = S.b[S.b.length - 1]; if (S.b.length > n && w.drop) { w.vx = vx; w.vy = vy; } }; cool > 0 ? setTimeout(go, cool * 1000 + 30) : go();
 }
 const aimStop = () => { AIM = null; armed = false; };
-function aimDraw(c) {
-  const g = AIM; if (!g?.on || (g.o && (g.o.dead || !S.b.includes(g.o)))) return; if (!g.off) aimCalc();
-  const o = g.o, [wx, wy, wr] = o ? [o.x, o.y, rad(o)] : waitXY(), [qx, qy] = P3(wx, wy, wr), [ex] = P3(wx + wr, wy, wr), r = Math.abs(ex - qx) || wr, col = `hsl(${118 - g.k * 118},92%,${58 - g.k * 4}%)`, INK = '#2b1408';
-  c.save(); c.lineCap = c.lineJoin = 'round'; c.setLineDash([]);
-  if (g.off) { c.strokeStyle = INK; c.lineWidth = 9; const q = r + 8 + (RM ? 0 : 3 * Math.sin(clock * 9)); c.beginPath(); c.arc(qx, qy, q, 0, 7); c.stroke(); c.strokeStyle = '#ffd35a'; c.lineWidth = 5; c.stroke(); c.restore(); return; }   /* lista para estirar */
-  // elástico: dos tiras desde la comida hasta donde va el dedo
-  { const L = Math.min(g.d, 150), hx = qx - g.ux * L, hy = qy - g.uy * L, nx = -g.uy * r * .8, ny = g.ux * r * .8;
-    for (const [w, k] of [[11, INK], [6, '#e8574a']]) { c.strokeStyle = k; c.lineWidth = w * (1 - g.k * .3); c.beginPath(); c.moveTo(qx + nx, qy + ny); c.lineTo(hx, hy); c.lineTo(qx - nx, qy - ny); c.stroke(); }
-    c.fillStyle = col; c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.arc(hx, hy, 11 + g.k * 4, 0, 7); c.fill(); c.stroke(); }
-  // fuerza: anillo que se llena alrededor de la comida
-  c.strokeStyle = 'rgba(43,20,8,.75)'; c.lineWidth = 10; c.beginPath(); c.arc(qx, qy, r + 8, 0, 7); c.stroke(); c.strokeStyle = col; c.lineWidth = 6; c.beginPath(); c.arc(qx, qy, r + 8, -Math.PI / 2, -Math.PI / 2 + Math.max(.03, g.k) * Math.PI * 2); c.stroke();
-  // camino: puntos que avanzan, más gordos con más fuerza
-  const pts = []; let acc = 0, px0 = qx, py0 = qy; const gap = 17, off = RM ? 0 : (clock * (50 + g.k * 90)) % gap; let next = r + 12 + off;
-  for (let i = 1; i < g.path.length; i++) { const [x, y] = P3(g.path[i][0], g.path[i][1], wr), d = Math.hypot(x - px0, y - py0); while (d && acc + d >= next) { const k = (next - acc) / d; pts.push([px0 + (x - px0) * k, py0 + (y - py0) * k]); next += gap; } acc += d; px0 = x; py0 = y; }
-  const n = pts.length, s0 = 4.2 + g.k * 2.4, rr = i => s0 * (1 - .45 * i / Math.max(8, n)); c.fillStyle = INK; for (let i = 0; i < n; i++) { c.beginPath(); c.arc(pts[i][0], pts[i][1], rr(i) + 2.4, 0, 7); c.fill(); } c.fillStyle = col; for (let i = 0; i < n; i++) { c.beginPath(); c.arc(pts[i][0], pts[i][1], rr(i), 0, 7); c.fill(); }
-  // flecha a la salida
-  { const vL = Math.hypot(...g.v) || 1, ux = g.v[0] / vL, uy = g.v[1] / vL, f = r + 20 + g.k * 16, tx = qx + ux * (f + 13), ty = qy + uy * (f + 13), z = 10 + g.k * 5; c.beginPath(); c.moveTo(tx, ty); c.lineTo(tx - ux * z * 1.5 - uy * z, ty - uy * z * 1.5 + ux * z); c.lineTo(tx - ux * z * 1.5 + uy * z, ty - uy * z * 1.5 - ux * z); c.closePath(); c.lineWidth = 5; c.strokeStyle = INK; c.stroke(); c.fillStyle = col; c.fill(); }
-  // adónde llega: anillo dorado si se van a juntar, silueta si no
-  if (g.hit?.ok) { const [hx, hy] = P3(g.hit.x, g.hit.y, g.hit.r), rr = g.hit.r + 6 + (RM ? 0 : 3 * Math.sin(clock * 12)); for (const [w, k] of [[10, INK], [6, '#ffd35a']]) { c.lineWidth = w; c.strokeStyle = k; c.beginPath(); c.arc(hx, hy, rr, 0, 7); c.stroke(); } }
-  else if (g.path.length > 9) { const e = g.path[g.path.length - 1], [hx, hy] = P3(e[0], e[1], wr); c.globalAlpha = .8; c.setLineDash([7, 7]); c.lineWidth = 4; c.strokeStyle = '#fff3dc'; c.beginPath(); c.arc(hx, hy, r * .9, 0, 7); c.stroke(); }
+function aimDraw(c) {   // solo una línea delgada por donde va a ir, que se desvanece; con más fuerza se ve más larga
+  const g = AIM; if (!g?.on || g.off || (g.o && (g.o.dead || !S.b.includes(g.o)))) return; aimCalc();
+  const o = g.o, [wx, wy, wr] = o ? [o.x, o.y, rad(o)] : waitXY(), [qx, qy] = P3(wx, wy, wr), [ex] = P3(wx + wr, wy, wr), r = Math.abs(ex - qx) || wr;
+  const P = [[qx, qy, 0]]; let L = 0; for (let i = 1; i < g.path.length; i++) { const [x, y] = P3(g.path[i][0], g.path[i][1], wr), q = P[P.length - 1]; L += Math.hypot(x - q[0], y - q[1]); P.push([x, y, L]); }
+  const s0 = r + 5, s1 = s0 + (L - s0) * (.5 + .5 * g.k); if (L <= s0) return;
+  c.save(); c.lineCap = 'butt'; c.lineJoin = 'round'; c.setLineDash([]); c.lineWidth = 1.8; c.strokeStyle = is3() || dark() ? '#fff3dc' : '#7d2f19';
+  for (let i = 1; i < P.length; i++) { const [x0, y0, a] = P[i - 1], [x1, y1, b] = P[i], d = b - a; if (!d || b <= s0) continue; if (a >= s1) break; const k = Math.max(0, (s0 - a) / d), e = Math.min(1, (s1 - a) / d);
+    c.globalAlpha = .6 * (1 - .85 * ((a + b) / 2 - s0) / (s1 - s0)); c.beginPath(); c.moveTo(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k); c.lineTo(x0 + (x1 - x0) * e, y0 + (y1 - y0) * e); c.stroke(); }
   c.restore();
 }
 /* en un espacio vacío: si deslizas al tiro, mueve la comida que espera; si sostienes el dedo un momento (o tiras hacia arriba o abajo), la estiras */
@@ -1362,7 +1350,7 @@ function howSteps() { const it = Math.min(2, SPAWN_MAX - 1), o = (S?.ord || [])[
     ['¡Los comensales tienen hambre!', `<div class="hv h0"><img class="hd" alt="" src="${URLS[dish]}"><i class="htb"></i><i class="hpl"></i></div>`, 'Cocina en la olla lo que piden y el mesero se lo lleva.<br>¡Que <b>no se rebalse</b> la olla!'],
     ['Suelta la comida', `<div class="hv h1"><img class="hp" alt="" src="${URLS[1]}"><i class="hf">${FINGER}</i><b class="hl"></b></div>`, (matchMedia('(pointer: coarse)').matches ? '<b>Toca</b> la olla' : '<b>Haz clic</b> en la olla') + ' y la comida cae.'],
     ['Junta dos iguales', `<div class="demo go"><img class="da" alt="" src="${URLS[it]}"><img class="db" alt="" src="${URLS[it]}"><b class="dplus">+</b><i class="dfx"></i><img class="dc" alt="" src="${URLS[it + 1]}"></div>`, 'Dos <b>iguales</b> se juntan.'],
-    ['Apunta y lanza', `<div class="hv hg"><svg viewBox="0 0 220 130"><path class="ge" d="M84 78 L44 108"/><path class="gl" d="M100 66 Q136 26 172 32"/></svg><img class="gs" alt="" src="${URLS[it]}"><span class="gm"><img class="gp" alt="" src="${URLS[it]}"></span><i class="gf">${FINGER}</i></div>`, '<b>Sostén</b> una comida, <b>estira hacia atrás</b> y suelta.<br>Más atrás, más fuerza.<br>Arrastra la <b>orilla</b> de la olla para agitarla.'],
+    ['Apunta y lanza', `<div class="hv hg"><svg viewBox="0 0 220 130"><path class="gl" d="M100 66 Q136 26 172 32"/></svg><img class="gs" alt="" src="${URLS[it]}"><span class="gm"><img class="gp" alt="" src="${URLS[it]}"></span><i class="gf">${FINGER}</i></div>`, '<b>Sostén</b> una comida, <b>estira hacia atrás</b> y suelta.<br>Más atrás, más fuerza.<br>Arrastra la <b>orilla</b> de la olla para agitarla.'],
     ['Arma el plato', `<div class="ladder hv3"><div class="lplate n2"><div class="pl"><img class="ing on" alt="" src="${URLS[Math.max(2, dish - 1)]}"><img class="ing" alt="" src="${URLS[dish]}"></div></div></div>`, 'Cocina lo que pide el <b>plato</b>.'],
   ]; }
 function howShow(i) { const st = howSteps(), [t, vis, txt] = st[i]; howI = i;
@@ -1749,11 +1737,11 @@ function drawScene(c, live) {
       if (!lay) c.drawImage(img, 0, 0, W, H); else lastLive = [S.menu, L, cv.width, cv.height, clock, { beat: potK || 0, lvl: S.lvl || 0, heat: Math.min(1, (S.lvl || 0) / (H - LINE)) }]; }
     if (!live && ctxU && LAYERS) relive();
     // (sin anillo ni flecha: era demasiado)
-    if (live) { if (S.mode === 'level') drawPot(c); line(); drawFx(c); if (S.mode === 'level') { drawHelp(c); drawChores(c); } } if (showAim) AIM?.on ? aimDraw(c) : guide(); srvMark(); wildHeld(); pairHint(); heldName(); holdTimer();
+    if (live) { if (S.mode === 'level') drawPot(c); line(); drawFx(c); if (S.mode === 'level') { drawHelp(c); drawChores(c); } } if (showAim) AIM?.on && !AIM.off ? aimDraw(c) : guide(); srvMark(); wildHeld(); pairHint(); heldName(); holdTimer();
   } else {
     c.drawImage(bgFor(dk), 0, 0, W, H); dropBand(c); if (live) line();
     for (const o of S.b) drawShadow(c, o.t, o.x, o.y, .75 + .25 * o.g);
-    if (showAim) { if (!AIM?.on) guide(); c.globalAlpha = cool > 0 ? .45 : 1; drawPiece(c, SPR, S.cur, axc, ay, RM ? 0 : Math.sin(clock * 3) * .12, 1, 0, Math.sin(clock * 1.3) > .97 ? 1 : 0); c.globalAlpha = 1; } srvMark(); wildHeld(); pairHint(); heldName(); holdTimer();
+    if (showAim) { if (!AIM?.on || AIM.off) guide(); c.globalAlpha = cool > 0 ? .45 : 1; drawPiece(c, SPR, S.cur, axc, ay, RM ? 0 : Math.sin(clock * 3) * .12, 1, 0, Math.sin(clock * 1.3) > .97 ? 1 : 0); c.globalAlpha = 1; } srvMark(); wildHeld(); pairHint(); heldName(); holdTimer();
     for (const o of L) drawPiece(c, SPR, o.t, o.x, o.y, o.a, o.s, o.sq, o.m);
     if (showAim) aimDraw(c);
     if (S.lvl > .5) { c.fillStyle = 'rgba(231,166,60,.8)'; c.fillRect(0, H - S.lvl, W, S.lvl); }
