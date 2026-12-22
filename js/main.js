@@ -911,14 +911,14 @@ function aimEnd(e) {
   const x0 = ax, go = () => { if (scr !== 'play' || !S || cool > 0) return; const n = S.b.length; ax = x0; drop(); const w = S.b[S.b.length - 1]; if (S.b.length > n && w.drop) { w.vx = vx; w.vy = vy; } }; cool > 0 ? setTimeout(go, cool * 1000 + 30) : go();
 }
 const aimStop = () => { AIM = null; armed = false; };
-function aimDraw(c) {   // solo una línea delgada por donde va a ir, que se desvanece; con más fuerza se ve más larga
+function aimDraw(c) {   // solo puntitos chicos por donde va a ir, que se desvanece; con más fuerza se ve más larga
   const g = AIM; if (!g?.on || g.off || (g.o && (g.o.dead || !S.b.includes(g.o)))) return; aimCalc();
   const o = g.o, [wx, wy, wr] = o ? [o.x, o.y, rad(o)] : waitXY(), [qx, qy] = P3(wx, wy, wr), [ex] = P3(wx + wr, wy, wr), r = Math.abs(ex - qx) || wr;
   const P = [[qx, qy, 0]]; let L = 0; for (let i = 1; i < g.path.length; i++) { const [x, y] = P3(g.path[i][0], g.path[i][1], wr), q = P[P.length - 1]; L += Math.hypot(x - q[0], y - q[1]); P.push([x, y, L]); }
   const s0 = r + 5, s1 = s0 + (L - s0) * (.5 + .5 * g.k); if (L <= s0) return;
-  c.save(); c.lineCap = 'butt'; c.lineJoin = 'round'; c.setLineDash([]); c.lineWidth = 1.8; c.strokeStyle = is3() || dark() ? '#fff3dc' : '#7d2f19';
-  for (let i = 1; i < P.length; i++) { const [x0, y0, a] = P[i - 1], [x1, y1, b] = P[i], d = b - a; if (!d || b <= s0) continue; if (a >= s1) break; const k = Math.max(0, (s0 - a) / d), e = Math.min(1, (s1 - a) / d);
-    c.globalAlpha = .6 * (1 - .85 * ((a + b) / 2 - s0) / (s1 - s0)); c.beginPath(); c.moveTo(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k); c.lineTo(x0 + (x1 - x0) * e, y0 + (y1 - y0) * e); c.stroke(); }
+  c.save(); c.fillStyle = is3() || dark() ? '#fff3dc' : '#7d2f19'; const gap = 12, off = RM ? 0 : (clock * (22 + g.k * 40)) % gap;   // los puntitos avanzan despacio hacia donde va
+  for (let i = 1, q = s0 + off; i < P.length && q < s1; i++) { const [x0, y0, a] = P[i - 1], [x1, y1, b] = P[i]; for (; b > a && q <= b && q < s1; q += gap) { const k = (q - a) / (b - a), f = (q - s0) / (s1 - s0);
+    c.globalAlpha = .8 * (1 - .8 * f) * Math.min(1, (q - s0) / gap + .15); c.beginPath(); c.arc(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, 2.3 - .8 * f, 0, 7); c.fill(); } }
   c.restore();
 }
 /* en un espacio vacío: si deslizas al tiro, mueve la comida que espera; si sostienes el dedo un momento (o tiras hacia arriba o abajo), la estiras */
