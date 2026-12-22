@@ -479,11 +479,13 @@ import('./helper.js').then(m => { try { if (m.initHelper($('helperc'))) { HP = m
 // Pancracio, el pudú: es tu personaje. Echa a la paila lo que sueltas y siente lo que pasa en el turno.
 let hpMood = '';
 let hpSaid = -9;
+/* lo que puede esperar un cuadro (8 ms, no se nota) no se junta con la mezcla: se hace de a una cosa por cuadro */
+const SOON = []; const soon = f => { SOON.push(f); if (SOON.length > 12) SOON.shift()(); };
 function helperMood(m, react) {
   if (!HP) return;
   try {
-    if (react) { HP.helperMood(m); HP.helperTalk?.(.8); if (clock - hpSaid > .9) { hpSaid = clock; sfx('voice', 'pudu', m, .8); } }
-    else if (m !== hpMood) { hpMood = m; HP.helperMood(m); if (m !== 'calm' && clock - hpSaid > 2) { hpSaid = clock; HP.helperTalk?.(.6); sfx('voice', 'pudu', m, .6); } }
+    if (react) { HP.helperMood(m); HP.helperTalk?.(.8); if (clock - hpSaid > .9) { hpSaid = clock; soon(() => sfx('voice', 'pudu', m, .8)); } }
+    else if (m !== hpMood) { hpMood = m; HP.helperMood(m); if (m !== 'calm' && clock - hpSaid > 2) { hpSaid = clock; HP.helperTalk?.(.6); soon(() => sfx('voice', 'pudu', m, .6)); } }
   } catch (e) { }
 }
 function helperFeel() {
@@ -817,7 +819,7 @@ function newOrder() {
   const t = S.got + S.lost === 0 && !S.ord.length ? opts[0] : opts[Math.floor(Math.random() * opts.length)];
   const nx = L.idx < 3 ? 1 : L.idx < 9 ? (Math.random() < .5 ? 1 : 2) : 2, low = [...Array(t).keys()].filter(k => k >= Math.max(SPAWN_MAX, t - 3) && okT(k)).sort(() => Math.random() - .5).slice(0, nx);
   const ings = [t, ...low].sort((a, b) => a - b), vip = S.R.vip && Math.random() < .35, tt = ((TT[t] || 70) * L.tk + 9 * low.length) * (vip ? .75 : 1);
-  S.ord.push({ id: nid++, t, ings, have: ings.map(() => false), l: tt, tt, pts: Math.round((SC[t] + low.reduce((a, k) => a + SC[k], 0)) * (vip ? 12 : 5)), vip }); { const o = S.ord[S.ord.length - 1], S0 = S; setTimeout(() => { if (S === S0 && S.ord.includes(o) && (o.ings || [o.t]).every((_, i) => { const e = $('sl' + o.id + '_' + i); return e?.complete && e.naturalWidth; })) dishWarm(o); }, 1200); } swapBanned(); sfx('neworder');   // tarea nueva: su propio timbre
+  S.ord.push({ id: nid++, t, ings, have: ings.map(() => false), l: tt, tt, pts: Math.round((SC[t] + low.reduce((a, k) => a + SC[k], 0)) * (vip ? 12 : 5)), vip }); { const o = S.ord[S.ord.length - 1], S0 = S; setTimeout(() => { if (S === S0 && S.ord.includes(o) && (o.ings || [o.t]).every((_, i) => { const e = $('sl' + o.id + '_' + i); return e?.complete && e.naturalWidth; })) (window.requestIdleCallback || (f => f()))(() => { if (S === S0) dishWarm(o); }, { timeout: 1500 }); }, 1200); } swapBanned(); sfx('neworder');   // tarea nueva: su propio timbre
   sfx('whoosh'); buzz(15); renderOrders(); CH?.chefThrow?.(1);
 }
 function orderTick(dt) {
@@ -1049,7 +1051,15 @@ function angry() {
     try { who === 'chef' ? CH?.chefMood?.('angry') : HP?.helperMood?.('cry'); } catch (e) { } } });
 }
 // comensales 3D: dos mesas en las esquinas de abajo (en computador, bajo los títeres); comen lo que cocinas
-let DN = null, dnNext = 0, potEl = null, potK = 0, bkK = -1;
+let DN = null, dnNext = 0, potEl = null, potK = 0, bpL = 0, bpT = 0;
+/* la olla, el plato y el puntaje rebotan con cada golpe de la música: se le encarga una vez por golpe al navegador, que lo anima solo
+   en la tarjeta gráfica. Antes se escribía el tamaño en cada cuadro y eso obligaba a recalcular estilos todo el rato */
+const BEATK = [0, .06, .13, .21, .31, .44, .62, 1];
+function beatPulse(now) {
+  const d = Math.max(250, Math.min(900, now - bpT || 500)); bpT = now; const go = (e, f) => { if (e) try { e.animate(BEATK.map(o => ({ offset: o, transform: f(o === 1 ? 0 : (1 - o) ** 4) })), d); } catch (er) { } };
+  go(potEl || (potEl = document.querySelector('.stage .pot')), k => `scale(${1 + k * .014},${1 - k * .01})`);
+  const or = $('orders'); if (!or || S?.mode !== 'level') return; go(or.querySelector('.ladder .lplate'), k => `scale(${1 + k * .07}) rotate(${k * 3}deg)`); go(or.querySelector('#scoreSt'), k => `scale(${1 + k * .1})`);
+}
 // más chicos que el chef y el pudú, pegados a los bordes para no tapar la olla
 const NSPOT = 4;   /* siempre son 4 puestos; contarlos no necesita medir la página */
 function dinerSpots() {
@@ -1644,13 +1654,17 @@ function stampWarm(k) { { const x = document.createElement('canvas').getContext(
   for (let r = 6; r <= 9; r += .5) stampOf('coin', '#f2c230', r, k); for (const c of PC) for (let r = 2; r <= 5.5; r += .5) { stampOf('dot', c, r, k); stampOf('st', c, r, k); } }   /* todas las de monedas y chispas, listas antes de la primera mezcla */
 /* textos chicos (x5, +30...): se escriben una vez y se copian */
 const TXC = new Map();
+let TXN = 0;   /* letreros nuevos pintados en este cuadro: uno a la vez, el siguiente entra en el próximo */
 function smallTxt(p, c) {
   const k = Math.max(1, cv.width / W) * 1.1, key = p.s + '|' + p.z + '|' + p.c + '|' + k; let g = TXC.get(key); if (g) return g;
-  const m = c.measureText(p.s), pad = 6, w = m.width + pad * 2, h = p.z * 1.5 + pad * 2, o = document.createElement('canvas'); o.width = Math.ceil(w * k); o.height = Math.ceil(h * k);
+  TXN++; const m = c.measureText(p.s), pad = 6, w = m.width + pad * 2, h = p.z * 1.5 + pad * 2, o = document.createElement('canvas'); o.width = Math.ceil(w * k); o.height = Math.ceil(h * k);
   const x = o.getContext('2d'); x.scale(k, k); x.font = c.font; x.textAlign = 'center'; x.textBaseline = c.textBaseline; x.lineJoin = c.lineJoin; const ox = w / 2, oy = pad + p.z * 1.1;
   x.lineWidth = 5; x.strokeStyle = '#fff6df'; x.strokeText(p.s, ox, oy); x.fillStyle = p.c; x.fillText(p.s, ox, oy);
   if (TXC.size > 50) TXC.clear(); g = { cv: o, k, ox: ox * k, oy: oy * k }; TXC.set(key, g); return g;
 }
+/* 3, 2, 1 del contador: cada número se pinta una sola vez, grande */
+const DGC = {};
+function digit(n) { if (DGC[n]) return DGC[n]; const o = document.createElement('canvas'); o.width = o.height = 120; const x = o.getContext('2d'); x.scale(2, 2); x.fillStyle = '#fff6df'; x.font = "400 40px 'Lilita One',system-ui,sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, 30, 30); if (document.fonts?.status === 'loaded') DGC[n] = o; return o; }
 function flagBurst() { const n = RM ? 8 : 36, cols = season.pen; for (let i = 0; i < n; i++) parts.push({ x: Math.random() * W, y: -10 - Math.random() * 60, vx: (Math.random() - .5) * 80, vy: 60 + Math.random() * 120, l: 1.6 + Math.random(), c: cols[i % 3], r: 5, fl: 1, rot: Math.random() * 7, vr: (Math.random() - .5) * 8, g: 120 }); }
 /* el borde con resplandor de los puntajes grandes: el desenfoque (shadowBlur) es carísimo en el celular y se repetía
    cada cuadro; ahora se pinta una vez por texto, a la resolución de pantalla, y después solo se estampa */
@@ -1658,17 +1672,20 @@ const GLC = new Map();
 function glowTxt(p, c) {
   const km = Math.max(1, cv.width / W), k = km * 1.1;   /* se pinta a su tamaño más grande (escala 1.1) para que no se vea borroso */
   if (p.gs && p.gs.k === k) return p.gs;
-  const gk = p.s + '|' + p.z + '|' + p.glow + '|' + k, g0 = GLC.get(gk); if (g0) return (p.gs = g0);   /* el mismo puntaje se repite mucho: se reusa */
-  const m = c.measureText(p.s), pad = 34, w = m.width + pad * 2, h = p.z * 1.4 + pad * 2, o = document.createElement('canvas');
+  const gk = p.s + '|' + p.z + '|' + p.c + '|' + p.glow + '|' + k, g0 = GLC.get(gk); if (g0) return (p.gs = g0);   /* el mismo puntaje se repite mucho: se reusa */
+  TXN++; const m = c.measureText(p.s), pad = 34, w = m.width + pad * 2, h = p.z * 1.4 + pad * 2, o = document.createElement('canvas');
   o.width = Math.ceil(w * k); o.height = Math.ceil(h * k); const x = o.getContext('2d'); x.scale(k, k);
   x.font = c.font; x.textAlign = 'center'; x.textBaseline = c.textBaseline; x.lineJoin = 'round'; x.shadowColor = p.glow; x.shadowBlur = 22 * k / (km * 1.05);   /* shadowBlur va en píxeles de pantalla: mismo halo que antes a tamaño normal */ x.lineWidth = 9; x.strokeStyle = '#2b1408';
   const ox = w / 2, oy = pad + p.z; x.strokeText(p.s, ox, oy);
+  /* las letras también quedan pintadas: escribirlas girando y creciendo en cada cuadro era lo más caro de una mezcla */
+  x.shadowColor = 'transparent'; x.shadowBlur = 0; x.fillStyle = p.c; x.fillText(p.s, ox, oy); x.globalAlpha = .6; x.fillStyle = '#fff'; x.fillText(p.s, ox, oy - 2);
   if (GLC.size > 40) GLC.clear(); GLC.set(gk, p.gs = { cv: o, k, ox: ox * k, oy: oy * k }); return p.gs;
 }
 function float(x, y, s, c, z) { x = Math.max(70, Math.min(W - 70, x)); for (let i = 0; i < 4; i++) if (texts.some(p => Math.abs(p.x - x) < 90 && Math.abs(p.y - y) < z + 6)) y -= z + 8; texts.push({ x, y, s, c, z, l: 1.1 }); }
 
 /* ---------- dibujo ---------- */
-function dark() { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; }
+const DKQ = matchMedia('(prefers-color-scheme: dark)');
+function dark() { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : DKQ.matches; }
 const BGC = {};
 function bgFor(dk) {
   if (BGC[dk]) return BGC[dk];
@@ -1696,7 +1713,7 @@ function drawScene(c, live) {
     c.save(); c.translate(qx, qy); c.scale(pop, pop);
     c.fillStyle = 'rgba(43,20,8,.88)'; c.beginPath(); c.arc(0, 0, rr, 0, Math.PI * 2); c.fill();
     c.strokeStyle = n <= 1 ? '#ff6a4d' : '#ffd35a'; c.lineWidth = rr * .22; c.lineCap = 'round'; c.beginPath(); c.arc(0, 0, rr * .82, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); c.stroke();
-    c.fillStyle = '#fff6df'; c.font = `400 ${Math.round(rr * 1.15)}px 'Lilita One',system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, 0, rr * .06);
+    { const g = digit(n), z = rr * 1.15 / 40; c.drawImage(g, -30 * z, -30 * z + rr * .06, 60 * z, 60 * z); }
     c.restore();
   };
   // primeros niveles: un anillo verde que late marca en la olla las comidas iguales a la que tienes en la mano ("suéltala aquí")
@@ -1762,7 +1779,7 @@ function drawScene(c, live) {
       c.setTransform(q * cs * wx, q * sn, -q * sn, q * cs, qx * B + ox, qy * B + oy); c.drawImage(im, t.x, t.y, t.w, t.w, -t.w / 2, -t.w / 2, t.w, t.w); }
     c.setTransform(m); }
   c.textAlign = 'center'; c.lineJoin = 'round';
-  for (const p of texts) { const a = 1.1 - p.l, sc = a < .12 ? .5 + a / .12 * .6 : 1.1 - Math.min(.1, a - .12); const [qx, qy] = P3(p.x, p.y); c.globalAlpha = Math.min(1, p.l * 2); c.save(); c.translate(qx, qy); c.scale(sc, sc); c.font = `${p.z}px 'Lilita One',system-ui,sans-serif`; if (p.big) { c.rotate(Math.sin(p.l * 9) * .06); const g = glowTxt(p, c); c.drawImage(g.cv, -g.ox / g.k, -g.oy / g.k, g.cv.width / g.k, g.cv.height / g.k); c.fillStyle = p.c; c.fillText(p.s, 0, 0); c.globalAlpha *= .6; c.fillStyle = '#fff'; c.fillText(p.s, 0, -2); } else { const g = smallTxt(p, c); c.drawImage(g.cv, -g.ox / g.k, -g.oy / g.k, g.cv.width / g.k, g.cv.height / g.k); } c.restore(); }
+  TXN = 0; for (const p of texts) { if (TXN && !p.rdy) continue; p.rdy = 1; const a = 1.1 - p.l, sc = a < .12 ? .5 + a / .12 * .6 : 1.1 - Math.min(.1, a - .12); const [qx, qy] = P3(p.x, p.y); c.globalAlpha = Math.min(1, p.l * 2); c.save(); c.translate(qx, qy); c.scale(sc, sc); c.font = `${p.z}px 'Lilita One',system-ui,sans-serif`; if (p.big) { c.rotate(Math.sin(p.l * 9) * .06); const g = glowTxt(p, c); c.drawImage(g.cv, -g.ox / g.k, -g.oy / g.k, g.cv.width / g.k, g.cv.height / g.k); } else { const g = smallTxt(p, c); c.drawImage(g.cv, -g.ox / g.k, -g.oy / g.k, g.cv.width / g.k, g.cv.height / g.k); } c.restore(); }
   { const h = $('held'), nm = items[S.cur].n; if (performance.now() < (reveal.until || 0)) { } else if (h.textContent !== nm) h.textContent = nm; h.classList.toggle('off', performance.now() >= (reveal.until || 0) && (!showAim || cool > 0) || $('tapHint')?.classList.contains('on')); }
   for (const a of acts) { const [qx, qy] = P3(a.x, a.y); drawAct(c, { ...a, x: Math.max(30, Math.min(W - 30, qx)), y: Math.max(34, qy - 34) }); }
   c.globalAlpha = 1;
@@ -1844,6 +1861,7 @@ function frame(now, manual) {
   const _f0 = performance.now(); frameIn(now, manual); FJ = performance.now() - _f0;
 }
 function frameIn(now, manual) {
+  if (SOON.length) try { SOON.shift()(); } catch (e) { }
   const dt = Math.max(0, Math.min(.033, (now - last) / 1000)); last = now; tt += dt; if (AIM && scr !== 'play') aimStop(); if (armed && scr === 'play' && S) holdAim();
   if (S && scr === 'play') {
     clock += dt; S.time += dt; cool = Math.max(0, cool - dt); grace = Math.max(0, grace - dt);
@@ -1875,7 +1893,7 @@ function frameIn(now, manual) {
   if (S && S.mode === 'level' && scr === 'play') { const it = Math.max(1 - S.left / S.L.dur, danger / DANGER_TIME, S.fever > 0 ? .9 : 0, Math.min(1, S.lvl / (H - LINE - 60))); AU.musIntensity?.(it); { const iq = (Math.round(it * 20) / 20).toFixed(2); if (iq !== itQ) { itQ = iq; document.body.style.setProperty('--it', iq); } }   /* solo al cambiar: tocar una variable del body recalcula el estilo de toda la página */ const fb = $('fevFill'); if (fb) { const fw = (Math.round((S.fever > 0 ? S.fever / 8 * 100 : S.fev * 100) * 2) / 2) + '%'; if (fb._w !== fw) fb.style.width = fb._w = fw; } if (danger > .3 && clock - sayT > 5) chefSay(pick('danger'), 2); }
   if (scr === 'title') titleShow(tt, dt);
   { const bp = AU.beatPhase?.(); try { CH?.chefBeat?.(bp); HP?.helperBeat?.(bp); X3?.beat?.(bp); } catch (e) { } dinersSync(); if (S) dinerWant();
-    { const pe = potEl || (potEl = document.querySelector('.stage .pot')), k = bp == null || scr !== 'play' ? 0 : Math.pow(1 - bp, 4); if (pe && Math.abs(k - (potK || 0)) > .004) { potK = k; { const kk = Math.round(k * 20) / 20; if (kk !== bkK) { bkK = kk; ($('orders') || document.body).style.setProperty('--bk', kk); } }   /* solo en la barra de arriba y con pocos pasos: ponerlo en <body> cada cuadro recalculaba toda la página */ pe.style.transform = k ? `scale(${1 + k * .014},${1 - k * .01})` : ''; } } }   // la olla rebota al ritmo   // bailan al ritmo
+    { const k = bp == null || scr !== 'play' ? 0 : Math.pow(1 - bp, 4); if (Math.abs(k - (potK || 0)) > .004) potK = k; if (bp != null && scr === 'play' && bp < bpL - .3) beatPulse(performance.now()); bpL = bp ?? 0; } }   // la olla rebota al ritmo   // bailan al ritmo
   { const _q = performance.now(); if (CH && !window.__fast && (scr === 'title' || (S?.mode === 'level' && !MENU_SCREENS.includes(scr)))) try { CH.chefTick(tt, dt); } catch (e) { } PFa('chef', _q); }
   if (HP && !window.__fast && scr === 'title') try { HP.helperTick(tt, dt); } catch (e) { }
   { const _q = performance.now();  if (HP && !window.__fast && S?.mode === 'level' && !MENU_SCREENS.includes(scr)) try { if (scr === 'play') { HP.helperPace?.(Math.min(1, Math.max(1 - S.left / S.L.dur, S.lvl / (H - LINE)))); if ((tt * 4 | 0) !== ((tt - dt) * 4 | 0)) helperFeel(); } HP.helperTick(tt, dt); } catch (e) { } PFa('helper', _q); }

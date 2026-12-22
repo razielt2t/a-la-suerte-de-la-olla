@@ -1217,9 +1217,8 @@ body.lvm .orders>#goalSt small{display:none!important}
 /* aviso de comida nueva: al centro de la olla, lejos de donde se suelta */
 #reveal{top:40%!important}
 /* más cosas bailan al ritmo (--bk lo pone el loop con cada golpe de la música) */
-body.lvm .ladder .lplate{transform:scale(calc(1 + var(--bk,0) * .07)) rotate(calc(var(--bk,0) * 3deg))}
 body.lvm .medalbar .mk{transform:translateY(calc(var(--bk,0) * -4px))}
-body.lvm #spoonB,body.lvm .orders>#scoreSt{transform:scale(calc(1 + var(--bk,0) * .1))}
+body.lvm .orders>#scoreSt{transform:none}
 body.lvm #held{transform:translateX(-50%) translateY(calc(var(--bk,0) * -3px))!important}
 /* puntos con el mismo estilo que el tiempo: solo el número */
 body.lvm .orders>#scoreSt{background:none!important;box-shadow:none!important;width:auto!important;height:auto!important;min-width:40px;padding:2px 6px!important}

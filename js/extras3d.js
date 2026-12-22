@@ -9,6 +9,7 @@
 // Si WebGL falla, ok() devuelve false y main.js usa su respaldo 2D.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 
+import { lote } from './lote.js';
 let R = null, S = null, C = null, cv = null, good = false, run = false, M = null, last = 0;
 const acts = new Set(), MOB = matchMedia('(pointer: coarse)').matches;
 export const ok = () => good;
@@ -47,7 +48,7 @@ function bake(root, keep) {
     const bins = new Map();
     for (const o of par.children) {
       const g = o.geometry, m = o.material;
-      if (!o.isMesh || o.children.length || keep.has(o) || !o.visible || Array.isArray(m) || !g.index || !g.attributes.uv || !g.attributes.normal || g.groups.length > 1 || g.morphAttributes.position) continue;
+      if (!o.isMesh || o.children.length || keep.has(o) || !o.visible || Array.isArray(m) || !g.index || !g.attributes.uv || !g.attributes.normal || g.morphAttributes.position) continue;
       o.updateMatrix(); if (o.matrix.determinant() <= 0) continue;
       const k = msig(m) + '|' + o.renderOrder; if (!bins.has(k)) bins.set(k, []); bins.get(k).push(o);
     }
@@ -109,13 +110,14 @@ function rodsTick() {
     r.rod.position.set(_rw.x, _rw.y - L / 2, _rw.z + (r.front === 'back' ? -80 : r.front ? 30 : -2)); r.rod.scale.set(r.th, L, r.th); r.rod.updateMatrixWorld(); }
 }
 function start() { cv.style.display = 'block'; if (!run) { run = true; last = performance.now(); requestAnimationFrame(loop); } }
+let LD = null;   /* los comensales, todos en un solo lote (js/lote.js) */
 let clipK = '', busyT = 0; export function busy(s) { busyT = Math.max(busyT, s); }
-if (location.hostname === 'localhost') window.__x3dStep = (n, dt, T0) => { for (let i = 0; i < n; i++) for (const a of [...acts]) a.tick(dt, T0 + i * dt); rodsTick(); R.render(S, C); return R.info.render.calls; };   /* pruebas: cuadros fijos */
+if (location.hostname === 'localhost') window.__x3dS = () => [S, R, C, LD], window.__x3dStep = (n, dt, T0) => { for (let i = 0; i < n; i++) for (const a of [...acts]) a.tick(dt, T0 + i * dt); rodsTick(); R.render(S, C); return R.info.render.calls; };   /* pruebas: cuadros fijos */
 function loop(now) {
   if (now - last < (busyT > 0 ? 31 : 80)) { requestAnimationFrame(loop); return; }   // 30 cps con acción, 15 cps cuando solo comen
   const dt = Math.min(window.__dtcap || .1, (now - last) / 1000); last = now; busyT -= dt;
-  for (const a of [...acts]) if (a.tick(dt, now / 1000) === false) { S.remove(a.g); acts.delete(a); }
-  rodsTick(); R.render(S, C);
+  for (const a of [...acts]) if (a.tick(dt, now / 1000) === false) { S.remove(a.g); acts.delete(a); a.end?.(); }
+  rodsTick(); LD?.tick(); for (const a of acts) a.lote?.tick(); R.render(S, C);
   /* celular: con solo los comensales a la vista, se compone nada más la franja de abajo y no la pantalla entera */
   if (MOB) { let low = true; for (const a of acts) if (!a.low) low = false; const cp = low ? `inset(${Math.max(0, innerHeight - 260)}px 0px 0px 0px)` : ''; if (cp !== clipK) cv.style.clipPath = clipK = cp; }
   if (acts.size) requestAnimationFrame(loop); else { run = false; cv.style.display = 'none'; }
@@ -148,6 +150,13 @@ function buildWaiter() {
   const dish = new THREE.Mesh(geoM('Plane', .7, .7), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })); dish.position.set(0, .34, .05); dish.visible = false; tray.add(dish);
   const qm = qSprite(); qm.position.set(0, 2.9, 0); qm.visible = false; body.add(qm);
   return { g, body, legs, armU, armD, head, pup, tray, dish, qm, jaw: HD.jaw };
+}
+/* el mesero se armaba de nuevo (unas 60 piezas) justo al entregar cada pedido: ahora se guarda y vuelve a salir el mismo */
+const WPOOL = [];
+function takeWaiter() {
+  const W = WPOOL.pop() || buildWaiter(), g = W.g, b = W.body; if (MOB) W.lote ||= lote(g); W.lote?.show(true);
+  g.rotation.set(0, 0, 0); g.scale.setScalar(1); b.rotation.set(0, 0, 0); b.position.set(0, 0, 0); W.legs.forEach(l => l.rotation.set(0, 0, 0)); W.armU.rotation.z = 2.3; W.armD.rotation.z = -.25; W.head.rotation.y = 0;
+  W.tray.position.set(1.3, 2.05, .1); W.tray.rotation.x = .45; W.tray.scale.setScalar(1); W.qm.visible = W.dish.visible = false; W.qm.scale.setScalar(.75); W.dish.material.opacity = 1; W.dish.material.map = null; W.jaw(); return W;
 }
 function qSprite() { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.font = '900 110px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 14; x.strokeStyle = '#2b1408'; x.strokeText('?', 64, 70); x.fillStyle = '#ffd35a'; x.fillText('?', 64, 70);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); sp.scale.setScalar(.75); return sp; }
@@ -185,9 +194,9 @@ function warmUp() {
     const p2 = foodPile([0], 1, true); if (p2) g.add(p2); const p3 = foodPile([0], 1); if (p3) g.add(p3);   /* mordida, fantasma y entera: tres materiales distintos */
     const c = document.createElement('canvas'); c.width = c.height = 4; const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
     g.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: tx })));
-    g.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), crumbMat(new THREE.Color(1, .9, .7))));
-    { const w = buildWaiter(); w.qm.visible = w.dish.visible = true; w.dish.material.map = tx; g.add(w.g); }   /* el mesero completo */
-    S.add(g); const done = () => { g.traverse(o => { o.frustumCulled = false; }); try { rodsTick(); R.render(S, C); } catch (e) { } S.remove(g); tx.dispose(); };   /* se dibujan una vez fuera de la vista: el primer uso real frenaba en pleno pedido */
+    CRG = CRG || new THREE.DodecahedronGeometry(1, 0); g.add(new THREE.Mesh(CRG, crumbMat(new THREE.Color(1, .9, .7))));
+    const w = buildWaiter(); w.qm.visible = w.dish.visible = true; w.dish.material.map = tx; g.add(w.g);   /* el mesero completo */
+    S.add(g); const done = () => { g.traverse(o => { o.frustumCulled = false; }); try { rodsTick(); R.render(S, C); } catch (e) { } S.remove(g); tx.dispose(); w.g.removeFromParent(); w.dish.material.map = null; WPOOL.push(w); };   /* se dibujan una vez fuera de la vista: el primer uso real frenaba en pleno pedido */
     (R.compileAsync ? R.compileAsync(S, C) : Promise.resolve(R.compile(S, C))).then(done, done);
   } catch (e) { warmed = false; }
 }
@@ -244,7 +253,7 @@ function tex(url) { if (texCache.has(url)) return texCache.get(url); const t = n
 // x,y = donde quedan sus pies (al centro de la bandeja en x). Devuelve { tray() -> {x,y} px, give() } o null.
 export function waiter({ x, y, h = 120, dish, foods, side = 1, rise = false } = {}) {
   if (!init()) return null; busy(9);
-  const W = buildWaiter(), sc = h / 2.2, off = rise ? x - .42 * sc : side > 0 ? innerWidth + h : -h;
+  const W = takeWaiter(), sc = h / 2.2, off = rise ? x - .42 * sc : side > 0 ? innerWidth + h : -h;
   W.g.scale.setScalar(sc); S.add(W.g); addRod(W.armU.children[1], W.g, Math.max(1.3, sc * .035)); addRod(W.armD.children[1], W.g, Math.max(1.3, sc * .035));   /* varillas de títere */
   // (sin foco propio: agregar una luz cada vez que aparece obligaba a recompilar todo y daba tirones en el celular)
   const st = { ph: 'in', t: 0, px: off, walk: 0, given: false, r: rise ? 0 : 1 };
@@ -252,7 +261,7 @@ export function waiter({ x, y, h = 120, dish, foods, side = 1, rise = false } = 
   atB(W.g, st.px, y);
   if (dish) { W.dish.material.map = tex(dish); W.dish.material.needsUpdate = true; }
   { const pile = foodPile(foods, 1.05); if (pile) { W.pile = pile; pile.visible = false; W.tray.add(pile); W.dish.material.opacity = 0; W.dish.material.transparent = true; } }   // la comida de verdad, grande y exagerada sobre la bandeja
-  acts.add({ g: W.g, tick(dt, T) {
+  acts.add({ g: W.g, lote: W.lote, end() { W.lote?.show(false); W.pile?.removeFromParent(); W.pile = null; WPOOL.push(W); }, tick(dt, T) {
     st.t += dt; const tx = st.ph === 'out' ? (rise && st.gx != null ? st.px : off) : st.ph === 'conf' ? st.cx : st.ph === 'go' ? st.gx : x - .42 * sc;
     const v = tx - st.px, sp = Math.sign(v) * Math.min(Math.abs(v), h * 4.2 * dt); st.px += sp;
     const moving = Math.abs(sp) > .5; st.walk += moving ? dt * 12 : 0;
@@ -685,8 +694,9 @@ export function diners(spots, cb = {}) {
     serve: (i, url, foods) => { const { D, st } = list[i]; st.gag = null; if (D.ghost) { D.ghost.parent?.remove(D.ghost); D.ghost = null; } if (D.pile) D.pile.parent?.remove(D.pile); D.pile = foodPile(foods, 1.1); if (D.pile) { try { biteable(D.pile); } catch (e) { } st.cr = st.cr || []; D.pile.position.set(0, .05, .35); D.t.add(D.pile); setTimeout(() => { if (D.pile) D.dish.visible = false; }, 0); } D.plate.scale.setScalar(1); D.dish.material.map = tex(url); D.dish.material.needsUpdate = true; D.dish.material.opacity = 1; D.dish.visible = true; D.dish.scale.setScalar(1); st.want = null; st.food = 1; st.eat = 0; st.mood = 'happy'; st.moodT = .8; D.P.face('happy'); },
     mood: m => list.forEach(({ D, st }) => { st.mood = m; st.moodT = m === 'angry' ? 3 : 1.6; D.P.face(m); }),
     layout: sp => { sp.forEach((s, i) => { if (list[i]) list[i].st.sp = s; }); place(); },
-    remove: () => { list.forEach(({ D }) => S.remove(D.g)); if (DN === handle) DN = null; },
+    remove: () => { list.forEach(({ D }) => S.remove(D.g)); if (DN === handle) { DN = null; LD?.clear(); LD = null; } },
   };
+  LD?.clear(); LD = MOB ? lote([...list.map(({ D }) => D.g), ...RODS.filter(r => list.some(({ D }) => D.g === r.root)).map(r => { r.rod.renderOrder = 0; return r.rod; })]) : null;   /* con sus varillas */
   DN = handle; act.low = 1; acts.add(act); start(); return handle;
 }
 

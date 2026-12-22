@@ -11,6 +11,7 @@
 // Encuadre fijo para cualquier aspecto: punta del gorro al 8 % desde arriba, borde del mesón al 82 %.
 // Si WebGL falla, todo queda como no-op.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+import { lote } from './lote.js';
 let FC = 0;
 const MOB = matchMedia('(pointer: coarse)').matches || innerWidth < 760;   // celular: menos resolución y sombras más livianas
 
@@ -377,7 +378,7 @@ export function initChef(canvas) {
     const fill = new THREE.DirectionalLight(0xffeedd, .22); fill.position.set(1.8, 1, 3); S.add(fill);   // relleno: caras amables
     sp.castShadow = true; sp.shadow.mapSize.set(MOB ? 512 : 1024, MOB ? 512 : 1024); sp.shadow.bias = -.0006; sp.shadow.radius = 4; S.add(sp, sp.target);
     const r = new THREE.DirectionalLight(0xfff0d8, 1.3); r.position.set(1.8, 1.6, -2.5); S.add(r); const r2 = new THREE.DirectionalLight(0xfff0d8, .9); r2.position.set(-1.8, 1.2, -2.5); S.add(r2);   // borde de luz a los dos lados (igual que los comensales)   // contraluz fría y suave
-    build();
+    build(); if (MOB) P.lote = lote(P.root);
     S.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     ok = true;
     return true;
@@ -430,11 +431,11 @@ const PERSONAS = {
   pascua:      { skin: 0xf6d24a, nose: 0xd8a820, hair: 0xdedad2, scarf: 0x9a4ad0, jacket: 0xf3f0e6, hat: 0xfdfcf7, mus: 0, hatH: .95, fem: 1, glasses: 1, lips: 0xd0405a },   // abuelita de Pascua
 };
 /* modo mascota: el mismo chef baja del escenario a pelear con el pudú (js/pet.js) */
-export const chefRig = () => ok ? { P, solve: solveArm } : null;
+export const chefRig = () => ok ? { P, R, solve: solveArm } : null;
 export function chefTake(par) { par.add(P.root); P.torso.visible = false; P.root.position.set(0, 0, 0); }
 export function chefGive() { S.add(P.root); P.torso.visible = true; P.body.position.set(0, 0, 0); P.head.scale.setScalar(1); st.prev = null; szBad = true; chefPersona(P.pid || 'fonda'); }
 export function chefPersona(id, tmp) {
-  if (!ok || !P.M) return; if (!tmp) P.pid = id; const p = PERSONAS[id] || PERSONAS.fonda, M = P.M, hand = new THREE.Color(p.skin).multiplyScalar(.92);
+  if (!ok || !P.M) return; P.lote?.fix(1); if (!tmp) P.pid = id; const p = PERSONAS[id] || PERSONAS.fonda, M = P.M, hand = new THREE.Color(p.skin).multiplyScalar(.92);
   M.skin.color.set(p.skin); M.hand.color.copy(hand); P.skinC = M.skin.color.clone(); P.handC = hand.clone();
   M.nose.color.set(p.nose); M.black.color.set(p.hair); M.red.color.set(p.scarf); M.jacket.color.set(p.jacket); M.hat.color.set(p.hat);
   if (P.mus) { P.mus.visible = p.mus > 0; P.mus.scale.setScalar(p.mus || 1); }
@@ -553,7 +554,9 @@ function solveArm(A) {
 /* las piezas escondidas (gestos, utensilios) se dibujan una vez al partir: su primera aparición frenaba en plena partida */
 let wmRoot = null;
 function warmHidden() { if (wmRoot === P.root) return; wmRoot = P.root; const off = []; P.root.traverse(o => { if (!o.visible && !o.isLight) { let li = false; o.traverse(q => { if (q.isLight) li = true; }); if (!li) { off.push(o); o.visible = true; } } }); try { R.render(S, C); } finally { off.forEach(o => { o.visible = false; }); } }
+let HD = 0;
 export function chefTick(t, dt) {
+  if (MOB) { if (++FC & 1) { HD += +dt || 0; return; } dt = (+dt || 0) + HD; HD = 0; }   /* celular: chef y pudú se dibujan en cuadros alternados; en el que no le toca tampoco se calcula su pose */
   if (!ok) return;
   try {
     t = +t || 0; dt = Math.min(.1, Math.max(0, +dt || 0));
@@ -725,8 +728,8 @@ export function chefTick(t, dt) {
     }
 
     warmHidden();
-    FC++; if (MOB) { if (FC & 1) return; R.shadowMap.autoUpdate = false; if (FC % 6 === 0) R.shadowMap.needsUpdate = true; }   // celular: 30 cps y sombra cada 3 cuadros
-    R.render(S, C);
+    if (MOB) { R.shadowMap.autoUpdate = false; if (FC % 6 === 0) R.shadowMap.needsUpdate = true; }   // celular: 30 cps y sombra cada 3 cuadros
+    P.lote?.tick(); R.render(S, C);
   } catch (e) { console.warn('chef tick', e); ok = false; }
 }
 export const _rinfo = () => R && { calls: R.info.render.calls, tris: R.info.render.triangles, prog: R.info.programs?.length, geo: R.info.memory.geometries, tex: R.info.memory.textures, size: [R.domElement.width, R.domElement.height], pr: R.getPixelRatio(), shadow: R.shadowMap.enabled };   /* diagnóstico */

@@ -195,6 +195,7 @@ const liq = new THREE.Mesh(new THREE.BoxGeometry(W + 6, 1, 260, 24, 1, 8), liqM)
 const topG = new THREE.PlaneGeometry(W + 6, 260, 40, 14); topG.rotateX(-Math.PI / 2);
 const liqTop = new THREE.Mesh(topG, new THREE.MeshStandardMaterial({ color: '#dc9334', roughness: .1, transparent: true, opacity: .92, emissive: '#3a1400' })); liqTop.position.set(W / 2, -H, ZW + 130); scene.add(liqTop);
 const topBase = Float32Array.from(topG.attributes.position.array);
+let _lqT = -1;
 const bubM = new THREE.MeshStandardMaterial({ color: '#fff0c8', roughness: .1, transparent: true, opacity: .8 });
 const bubs = Array.from({ length: 18 }, (_, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), bubM); m.userData = { x: hsh(i, 3, 1) * W, z: ZW + 10 + hsh(i, 5, 2) * 150, ph: hsh(i, 7, 3) }; scene.add(m); return m; });
 const POP = Array.from({ length: 9 }, (_, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), bubM); m.userData = { a: i / 9, v: .5 + Math.random() * .6, x: Math.random() * W, z: ZW + 20 + Math.random() * 140 }; scene.add(m); return m; });
@@ -239,18 +240,20 @@ function liquid(lvl, t, heat) {
   fire.intensity = 2.2e4 * (fire.userData.k ?? 1) * (.7 + .3 * Math.sin(t * 9) * Math.sin(t * 5.3)) * (1 + heat);
   if (!on) { bubs.forEach(b => b.visible = false); return; }
   liq.scale.y = h; liq.position.y = -H + h / 2; liqTop.position.y = -H + h + .5;
+  /* la superficie se mueve 60 veces por segundo, no más: a 120 Hz se rehacía el doble (y hervía al doble de velocidad) */
+  const fr = _lqT < 0 || t < _lqT ? 1 / 60 : t - _lqT; if (fr < 1 / 72) return; _lqT = t; const st = Math.min(.05, fr);
   const P = topG.attributes.position;
   // hervor: borbotones que se inflan y revientan en puntos que cambian, sobre un oleaje suave (sin dibujo regular)
-  for (const b of BOIL) { b.p += 1 / 60 * b.v * (1 + heat); if (b.p > 1) { b.p = 0; b.x = 20 + Math.random() * (W - 40); b.z = ZW + 30 + Math.random() * 120; } }
+  for (const b of BOIL) { b.p += st * b.v * (1 + heat); if (b.p > 1) { b.p = 0; b.x = 20 + Math.random() * (W - 40); b.z = ZW + 30 + Math.random() * 120; } }
   const BB = MOB3 ? BOIL.slice(0, 3) : BOIL;
   for (let i = 0; i < P.count; i++) { const x = topBase[i * 3], z = topBase[i * 3 + 2], wz = z + ZW + 130; let y = Math.sin(x * .021 + t * 1.7) * .7 + Math.sin(z * .033 - t * 1.3 + x * .011) * .6;
     for (const b of BB) { const d2 = ((x + W / 2) - b.x) ** 2 + (wz - b.z) ** 2, k = Math.sin(b.p * Math.PI); y += k * 7 * Math.exp(-d2 / 260); } P.setY(i, y); }
   P.needsUpdate = true; topG.computeVertexNormals();
   bubs.forEach((b, i) => { const u = b.userData, c = (t * (.35 + u.ph * .6) + u.ph * 7) % 1, y = -H + c * h; b.visible = h > 8 && c < .97; const r = 1.5 + u.ph * 3.5 + (c > .88 ? (c - .88) * 50 : 0); b.scale.setScalar(r); b.position.set(u.x + Math.sin(t * 3 + i) * 3, y, u.z); });
   // burbujas que revientan arriba: cúpulas que crecen sobre la superficie y desaparecen
-  for (const q of POP) { const u = q.userData; u.a += 1 / 60 * u.v * (1 + heat); if (u.a > 1) { u.a = 0; u.x = 15 + Math.random() * (W - 30); u.z = ZW + 20 + Math.random() * 140; } const k = u.a < .85 ? u.a / .85 : 0; q.scale.set(2 + k * 9, 1 + k * 7, 2 + k * 9); q.position.set(u.x, -H + h + 1, u.z); q.visible = h > 8 && k > 0; }
+  for (const q of POP) { const u = q.userData; u.a += st * u.v * (1 + heat); if (u.a > 1) { u.a = 0; u.x = 15 + Math.random() * (W - 30); u.z = ZW + 20 + Math.random() * 140; } const k = u.a < .85 ? u.a / .85 : 0; q.scale.set(2 + k * 9, 1 + k * 7, 2 + k * 9); q.position.set(u.x, -H + h + 1, u.z); q.visible = h > 8 && k > 0; }
   // vapor que sube desde la superficie
-  for (const v of STEAM) { const u = v.userData; u.a += 1 / 60 * u.v; if (u.a > 1) { u.a = 0; u.x = 30 + Math.random() * (W - 60); } v.position.set(u.x + Math.sin(t + u.ph) * 10, -H + h + u.a * 120, ZW + 60 + u.ph * 40); v.scale.setScalar(30 + u.a * 60); v.material.opacity = Math.sin(u.a * Math.PI) * .22; v.visible = h > 20; }
+  for (const v of STEAM) { const u = v.userData; u.a += st * u.v; if (u.a > 1) { u.a = 0; u.x = 30 + Math.random() * (W - 60); } v.position.set(u.x + Math.sin(t + u.ph) * 10, -H + h + u.a * 120, ZW + 60 + u.ph * 40); v.scale.setScalar(30 + u.a * 60); v.material.opacity = Math.sin(u.a * Math.PI) * .22; v.visible = h > 20; }
 }
 // cámara: perspectiva suave, un poco desde arriba; el plano de juego (z=ZP) llena el lienzo
 const ZP = -50, FOV = 24, TILT = .16;
@@ -308,4 +311,5 @@ export function sprites(menu, SS = 3, pad = 1.12) {
   ren.setSize(prev[0] || 1, prev[1] || 1, false);
   return { SPR, URLS: SPR[0].map(c => c.toDataURL()) };
 }
+export const _ren = () => ren;
 export const _rinfo = () => ({ calls: ren.info.render.calls, tris: ren.info.render.triangles, prog: ren.info.programs?.length, geo: ren.info.memory.geometries, tex: ren.info.memory.textures, size: [ren.domElement.width, ren.domElement.height], pr: ren.getPixelRatio(), shadow: ren.shadowMap.enabled });   /* diagnóstico */

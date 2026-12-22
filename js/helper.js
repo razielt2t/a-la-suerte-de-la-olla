@@ -15,6 +15,7 @@
 // Si WebGL falla, todo queda como no-op.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 import { OUTFITS } from './outfits.js';
+import { lote } from './lote.js';
 import { lookInit, lookSet, lookFur, lookRefit, lookTick, lookNow } from './look.js';
 import { monoInit, setSpecies, monoDress, monoTick, spNow } from './mono.js';
 let FC = 0;
@@ -336,6 +337,7 @@ export function initHelper(canvas) {
     const r = new THREE.DirectionalLight(0xfff0d8, 1.3); r.position.set(-1.8, 1.6, -2.5); S.add(r); const r2 = new THREE.DirectionalLight(0xfff0d8, .9); r2.position.set(1.8, 1.2, -2.5); S.add(r2);   // borde de luz a los dos lados (igual que los comensales)   // contraluz fría y suave
     build(); P.noSh = MOB; monoInit(THREE, P, mesh, taper); lookInit(THREE, P, mesh);
     S.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    if (MOB) P.lote = lote(P.root);   /* sin sombras: todo el títere en pocas órdenes de dibujo */
     ok = true; loadOutfits();   /* los trajes del armario cargan aparte */
     return true;
   } catch (e) { console.warn('ayudante 3D no disponible', e); ok = false; return false; }
@@ -590,7 +592,7 @@ function setFur(c) { for (const k in P.furDef) { const m = P.M[k], col = (c && c
 const STAGE = ['fur', 'furD', 'tan', 'ear'];
 export function helperOutfit(id) { dress(id); const gold = OUTFIT === 'oro' || FANT.includes(OUTFIT); monoDress(OUTFIT, PETON ? 1 : gold ? .6 : .32, PETON ? .8 : .25);
   if (spNow() !== 'pudu') for (const k of STAGE) { const m = P.M[k]; m.sheenColor.copy(m.color).multiplyScalar(PETON ? .8 : .25); if (!PETON) m.color.multiplyScalar(gold ? .7 : k === 'tan' ? .3 : k === 'ear' ? .36 : .28); }   /* el foco del teatro lavaba a blanco la cara del mono */
-  lookFur(); }   /* la ropa nueva también se ajusta a la guata */
+  lookFur(); P.lote?.fix(); }   /* la ropa nueva también se ajusta a la guata */
 export const helperBody = (D, now) => lookSet(D, now);   // cómo está el pudú según «Tu pudú» (js/look.js)
 export const helperSpecies = sp => { if (ok) { setSpecies(sp); helperOutfit(OUTFIT); } };   // pudú o mono (js/mono.js)
 export function helperSpSnap(sp, D, id) {   // retrato de cualquiera de los dos, sin cambiar el que está puesto
@@ -634,7 +636,7 @@ export function helperSnap(id, px = 256) {
   try {
     if (!SR) { SR = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); SR.outputColorSpace = THREE.SRGBColorSpace; SR.toneMapping = THREE.ACESFilmicToneMapping; SR.toneMappingExposure = .8; SR.setClearColor(0, 0); SC = new THREE.PerspectiveCamera(30, 1, .1, 50); }
     SR.setPixelRatio(1); SR.setSize(px, px, false);
-    const was = OUTFIT, pet = PETON; if (pet) { petGive(); PETON = null; } SNAPB = true; helperOutfit(id); lookTick(SNAPT, 0);
+    const was = OUTFIT, pet = PETON; if (pet) { petGive(); PETON = null; } SNAPB = true; P.lote?.off(); helperOutfit(id); lookTick(SNAPT, 0);
     if (!SNAPN) { st.base = 'calm'; st.temp = null; for (const k in st.w) st.w[k] = k === 'calm' ? 1 : 0; st.talk = 0; st.act = null; st.hold = false; st.holdW = 0; st.pace = st.paceS = 0;
       for (let i = 0; i < 40; i++) helperTick(SNAPT + i / 30, 1 / 30); }   /* calma y pose quieta antes de la foto */
     SNAPN++; P.drops.forEach(d => { d.m.visible = false; d.on = false; });
@@ -652,7 +654,9 @@ const beatY = dt => { beatAmt += ((BEAT == null ? 0 : 1) - beatAmt) * Math.min(1
 /* las piezas escondidas (gestos, utensilios) se dibujan una vez al partir: su primera aparición frenaba en plena partida */
 let wmRoot = null;
 function warmHidden() { if (wmRoot === P.root) return; wmRoot = P.root; const off = []; P.root.traverse(o => { if (!o.visible && !o.isLight) { let li = false; o.traverse(q => { if (q.isLight) li = true; }); if (!li) { off.push(o); o.visible = true; } } }); try { R.render(S, C); } finally { off.forEach(o => { o.visible = false; }); } }
+let HD = 0;
 export function helperTick(t, dt) {
+  if (MOB && !SNAPB) { if (!(++FC & 1)) { HD += +dt || 0; return; } dt = (+dt || 0) + HD; HD = 0; }
   if (P.knife) { P.kT = Math.max(0, (P.kT || 0) - (dt || 0)); P.knife.visible = !ZT && P.kT > 0; const c = Math.max(0, Math.sin(t * 9)); P.knife.rotation.z = -.5 - c * c * .8; }   // aparece solo un rato después de lanzar: pica la pieza que sigue
   if (!ok) return;
   try {
@@ -748,7 +752,7 @@ export function helperTick(t, dt) {
 
     // bocado
     P.morsel.visible = st.has;
-    root.updateMatrixWorld(true);
+    root.updateMatrixWorld();
 
     // varillas: de la muñeca hacia abajo, fuera de cuadro tras el mesón
     arms.forEach(a => {
@@ -784,8 +788,8 @@ export function helperTick(t, dt) {
 
     if (SNAPB) return;
     warmHidden();
-    FC++; if (MOB) { if (!(FC & 1)) return; R.shadowMap.autoUpdate = false; if (FC % 6 === 3) R.shadowMap.needsUpdate = true; }   /* en los cuadros que el chef descansa: nunca dibujan los dos en el mismo cuadro */   // celular: 30 cps y sombra cada 3 cuadros
-    R.render(S, C);
+    if (MOB) { R.shadowMap.autoUpdate = false; if (FC % 6 === 3) R.shadowMap.needsUpdate = true; }   /* en los cuadros que el chef descansa: nunca dibujan los dos en el mismo cuadro */   // celular: 30 cps y sombra cada 3 cuadros
+    P.lote?.tick(); R.render(S, C);
   } catch (e) { console.warn('ayudante tick', e); ok = false; }
 }
 function drop(p, v, life) {

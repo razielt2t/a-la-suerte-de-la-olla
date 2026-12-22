@@ -588,7 +588,7 @@ function foesTray() {
   const t = $('.pttray'), w = D.wins ||= {}; t.innerHTML = api.foes().map(o => `<button data-o="${o.id}" class="${o.ok ? '' : 'lock'}" aria-label="${o.name}"><img alt="" draggable="false"${FO[o.id] ? ` src="${FO[o.id]}"` : ''}>${w[o.id] ? '<em>⭐</em>' : ''}</button>`).join('');
   const todo = api.foes().filter(o => !FO[o.id]); if (!todo.length) return; const step = () => { if (tray !== 'foes' || !on || fg) return; const o = todo.shift(); if (!o) return; try { if (!foeRig()) return; shot1(o.id); foeBack(); const i = t.querySelector(`[data-o="${o.id}"] img`); if (i) i.src = FO[o.id]; } catch (e) { fg = null; console.warn('retrato', e); } setTimeout(step, 30); }; setTimeout(step, 40);
 }
-const shot1 = id => { fg = { f: 1 }; api.persona(id); Object.assign(fc, FB); foePose({ ...FB, yaw: -.35, mouth: .25 }, 0); FO[id] = snapIcon(E.P.root, 6.2, 1.5, [0, 0, 0]); fg = null; };
+const shot1 = id => { fg = { f: 1 }; api.persona(id); Object.assign(fc, FB); foePose({ ...FB, yaw: -.35, mouth: .25 }, 0); E.P.lote?.off(); FO[id] = snapIcon(E.P.root, 6.2, 1.5, [0, 0, 0]); fg = null; };
 const says = (w, p, c = '#ffce4a') => { const e = document.createElement('b'); e.className = 'ptpow'; e.textContent = w; const [x, y] = scr2(p, { left: 0, top: 0, width: szW, height: szH }); e.style.cssText = `left:${cl(x, 60, szW - 60)}px;top:${y}px;color:${c};--r:${rnd(-14, 14).toFixed(0)}deg`; el.append(e); setTimeout(() => e.remove(), 620); };
 function fight(id) {
   const o = api.foes().find(x => x.id === id); if (!o || busy()) return; if (!o.ok) { sfx('warn'); cap('Primero gánale al chef anterior', 3); if (free()) play('no'); return; }
@@ -707,7 +707,7 @@ export function tick(now, dt) {
     shake = Math.max(0, shake - dt * 22); const kx = act?.n === 'vidrio' ? act.k || 0 : 0; camK = ease(camK, kx, 12, dt); const sh = api.RM ? 0 : shake * .006, high = mode === 'held' || mode === 'fly' ? cl(q.y * .16, 0, .5) : 0; q.camY = ease(q.camY ?? 0, high + (mode === 'ufo' ? .85 : W.kite.on ? .3 : mode === 'back' ? .25 : 0), 4, dt); const zw = mode === 'fight' ? Math.max(camZ, 3.12 / (.6115 * C.aspect)) : camZ * (mode === 'ufo' ? 1.32 : W.kite.on || W.box.on || mode === 'back' ? 1.22 : mode === 'sleep' || act?.n === 'cosquilla' ? 1.2 : 1); q.cz = ease(q.cz ?? camZ, zw, 4, dt); q.camX = ease(q.camX ?? 0, mode === 'fight' ? 0 : q.x, 6, dt);
     C.position.set(q.camX * .12 * (1 - camK) + q.x * camK + rnd(-sh, sh), 1.75 + q.camY - camK * .35 + rnd(-sh, sh), q.cz - camK * (q.cz - q.z - 2.25)); C.lookAt(q.camX * .16 * (1 - camK) + q.x * camK, 1.12 + q.camY + camK * .38, camK * q.z);
     if (capT > 0 && (capT -= dt) <= 0) $('.ptcap').classList.remove('on'); const bb = $('.ptbub'); if (bubT > 0) { bubT -= dt; headW(_a); _a.y += .75; _a.project(C); const bw = 46; bb.style.transform = `translate(${cl((_a.x + 1) / 2 * szW, bw, szW - bw).toFixed(1)}px,${cl((1 - _a.y) / 2 * szH, 120, szH).toFixed(1)}px)`; if (bubT <= 0) bb.classList.remove('on'); }
-    hud(); R.render(S, C); if ((saveT -= dt) < 0) { saveT = 8; keepIt(); }
+    hud(); P.lote?.tick(); if (FG?.children.length) E.P.lote?.tick(); R.render(S, C); if ((saveT -= dt) < 0) { saveT = 8; keepIt(); }
   } catch (e) { console.warn('mascota', e); if (++errs > 20) api.exit(); }
 }
 let saveT = 8, errs = 0;

@@ -14,8 +14,10 @@ function bake(size, n, build, pose) {
 }
 function player(host, cls, size, frames, fps) {
   const cv = document.createElement('canvas'); cv.className = cls; cv.width = cv.height = size; host.appendChild(cv);
-  const g = cv.getContext('2d'); let last = -1;
-  const loop = now => { requestAnimationFrame(loop); const f = Math.floor(now / 1000 * fps) % frames.length; if (f === last || document.hidden || !cv.isConnected || !cv.offsetParent) return; last = f; g.clearRect(0, 0, size, size); g.drawImage(frames[f], 0, 0); };
+  const g = cv.getContext('2d'); let last = -1, vis = true;
+  /* ¿se ve? lo avisa el navegador: preguntarlo en cada cuadro (offsetParent) obligaba a recalcular los estilos de toda la página */
+  try { new IntersectionObserver(L => { vis = L[L.length - 1].isIntersecting; }).observe(cv); } catch (e) { }
+  const loop = now => { requestAnimationFrame(loop); const f = Math.floor(now / 1000 * fps) % frames.length; if (f === last || !vis || document.hidden) return; last = f; g.clearRect(0, 0, size, size); g.drawImage(frames[f], 0, 0); };
   requestAnimationFrame(loop); return cv;
 }
 function spoonScene() {
