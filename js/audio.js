@@ -29,6 +29,14 @@ function tone(n, t, dur, vol, type, cut, dest) { const c = A.c, o = c.createOsci
 let tk = 0;
 
 let MAPG = null;
+/* voz de cada personaje: b tono, r rapidez, v vocales, f subidas y bajadas, s cómo se desliza cada sílaba, q qué tan de golpe, rr ronquido, n ruido [fuerza, tono, largo] */
+const VOX = {
+  puma: { b: .52, r: .5, v: [3, 0, 3], f: [1, 1.25, .85], s: [1.3, .7, .75], rr: 27, n: [.05, 900, .09] },
+  pingu: { b: .92, r: .85, v: [5, 5, 4], f: [1, 1.3, .9, 1.2], s: [1.18, .78], rr: 44, n: [.03, 2600, .03] },
+  alpaca: { b: .88, r: .42, v: [4, 4, 1], f: [1, 1.18, .9], s: [1.3, .8, 1.15] },
+  chancho: { b: .4, r: 1, v: [3, 3, 3, 2], f: [1, .9, 1.1, 2.7], s: [.8, .85, .75, 1.5], rr: 36, n: [.13, 620, .07] },
+  quiltro: { b: .95, r: .58, v: [3, 0], f: [1.1, 1.3], s: [.42, .36], q: .45, n: [.09, 1300, .04] },
+};
 export const SFX = {
   drop() { if (!ok()) return; const t = A.c.currentTime; sweep(320, 120, t, .12, .35, 'sine', A.s); hiss(t, .08, 2500, .05, A.s); },
   thud(v) { if (!ok()) return; sweep(160, 70, A.c.currentTime, .08, Math.min(.25, v), 'sine', A.s); },
@@ -120,29 +128,33 @@ export const SFX = {
   // who: 'chef' (hombre grave; enojado = más fuerte, áspero y con quiebres) o 'pudu' (agudo y rápido).
   // mood: 'idle' | 'happy' | 'angry' | 'hype' para el chef; 'calm' | 'nervous' | 'desperate' | 'cry' | 'laugh' | 'cheer' para el pudú.
   voice(who, mood, dur) {
-    if (!ok()) return; const c = A.c, t0 = c.currentTime + .01, chef = who === 'chef', mono = who === 'mono';
+    if (!ok()) return; const c = A.c, t0 = c.currentTime + .01, chef = who === 'chef', mono = who === 'mono', X = VOX[who];
     dur = Math.max(.25, Math.min(2.2, dur || .8));
     const angry = mood === 'angry', laugh = mood === 'laugh' || mood === 'cheer' || mood === 'happy' || mood === 'hype', cry = mood === 'cry', fast = mood === 'desperate' || mood === 'nervous';
     const VOW = [[730, 1090], [530, 1840], [270, 2290], [570, 840], [300, 870], [660, 1700]];
-    const base = chef ? (angry ? 122 : 104) : (cry ? 300 : fast ? 400 : 350) * (mono ? .84 : 1), rate = chef ? (angry ? 6.4 : 5.2) : (laugh ? 7 : fast ? 10 : 8.5) * (mono ? .82 : 1);
+    const base = chef ? (angry ? 122 : 104) : (cry ? 300 : fast ? 400 : 350) * (mono ? .84 : X ? X.b : 1), rate = chef ? (angry ? 6.4 : 5.2) : (laugh ? 7 : fast ? 10 : 8.5) * (mono ? .82 : X ? X.r : 1);
     const out = c.createGain(); out.gain.value = chef ? (angry ? .2 : .16) : .16; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = chef ? 1500 : 2600; lp.Q.value = .5; out.connect(lp).connect(A.s);
     let shp = null; if (chef && angry) { shp = c.createWaveShaper(); const cv = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; cv[i] = Math.tanh(x * 1.4); } shp.curve = cv; shp.connect(out); }
     let t = t0, n = 0; const end = t0 + dur;
     while (t < end - .05) {
-      const d = (1 / rate) * (.7 + Math.random() * .6), sd = Math.min(d * .92, end - t), v = mono ? (n % 4 < 2 && !cry ? VOW[4] : VOW[0]) /* u, u, a, a */ : laugh && !chef ? VOW[0] : VOW[Math.random() * VOW.length | 0];
+      const d = (1 / rate) * (.7 + Math.random() * .6), sd = Math.min(d * .92, end - t), v = X ? VOW[X.v[n % X.v.length]] : mono ? (n % 4 < 2 && !cry ? VOW[4] : VOW[0]) /* u, u, a, a */ : laugh && !chef ? VOW[0] : VOW[Math.random() * VOW.length | 0];
       let f0 = base * (1 + (Math.random() - .5) * (chef ? .25 : .35));
       if (mono && !cry) f0 = base * (n % 4 < 2 ? .8 : 1.5) * (1 + (Math.random() - .5) * .14);
+      if (X) f0 = base * X.f[n % X.f.length] * (1 + (Math.random() - .5) * .12);
       if (angry && n % 3 === 0) f0 *= 1.35;                       // acentos de reto
       const o = c.createOscillator(), g = c.createGain(); o.type = chef ? 'triangle' : 'square';
       o.frequency.setValueAtTime(f0, t);
       if (cry) { o.frequency.linearRampToValueAtTime(f0 * 1.12, t + sd * .3); o.frequency.exponentialRampToValueAtTime(f0 * .72, t + sd); }   // sollozo que cae
+      else if (X) o.frequency.exponentialRampToValueAtTime(f0 * X.s[n % X.s.length] * (laugh ? 1.12 : 1), t + sd * (X.q || 1));
       else if (laugh) o.frequency.exponentialRampToValueAtTime(f0 * (chef ? 1.1 : 1.3), t + sd);                                               // "ja" que sube
       else o.frequency.exponentialRampToValueAtTime(f0 * (Math.random() < .5 ? 1.12 : .86), t + sd);
+      if (X?.rr && !cry) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = X.rr; lg.gain.value = f0 * .3; l.connect(lg).connect(o.frequency); l.start(t); l.stop(t + sd + .02); }   /* ronquido */
       if (cry || fast) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = cry ? 7 : 11; lg.gain.value = f0 * (cry ? .06 : .03); l.connect(lg).connect(o.frequency); l.start(t); l.stop(t + sd + .02); }
       const pk = laugh ? .9 : 1; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(pk, t + (chef ? .035 : .015)); g.gain.setValueAtTime(pk * .8, t + sd * .6); g.gain.exponentialRampToValueAtTime(.0008, t + sd);
       v.forEach((fq, j) => { const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = fq * (chef ? .85 : 1.25); f.Q.value = (chef ? 2.5 : 6) + j * 2; o.connect(f).connect(g); }); if (chef) { const body = c.createGain(); body.gain.value = .35; o.connect(body).connect(g); }
       g.connect(shp || out); o.start(t); o.stop(t + sd + .03);
-      if (!laugh && !mono && Math.random() < (chef ? .25 : .45)) hiss(t, chef ? .035 : .05, chef ? 1800 : 4200, .02, out, 'bandpass');   // consonante
+      if (X?.n) hiss(t, X.n[0], X.n[1], X.n[2], out, 'bandpass');
+      if (!laugh && !mono && !X && Math.random() < (chef ? .25 : .45)) hiss(t, chef ? .035 : .05, chef ? 1800 : 4200, .02, out, 'bandpass');   // consonante
       if (laugh && !chef) hiss(t, .08, 3000, .04, out, 'bandpass');                                              // aire de la risa
       t += d; n++;
       if (!laugh && n % (3 + (Math.random() * 3 | 0)) === 0) t += .06 + Math.random() * .08;                     // pausa entre "palabras"

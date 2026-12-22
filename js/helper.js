@@ -334,7 +334,7 @@ export function initHelper(canvas) {
     const fill = new THREE.DirectionalLight(0xffeedd, .22); fill.position.set(-1.8, 1, 3); S.add(fill);   // relleno: caras amables
     sp.castShadow = true; sp.shadow.mapSize.set(MOB ? 512 : 1024, MOB ? 512 : 1024); sp.shadow.bias = -.0006; sp.shadow.radius = 4; S.add(sp, sp.target);
     const r = new THREE.DirectionalLight(0xfff0d8, 1.3); r.position.set(-1.8, 1.6, -2.5); S.add(r); const r2 = new THREE.DirectionalLight(0xfff0d8, .9); r2.position.set(1.8, 1.2, -2.5); S.add(r2);   // borde de luz a los dos lados (igual que los comensales)   // contraluz fría y suave
-    build(); monoInit(THREE, P, mesh, taper); lookInit(THREE, P, mesh);
+    build(); P.noSh = MOB; monoInit(THREE, P, mesh, taper); lookInit(THREE, P, mesh);
     S.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     ok = true; loadOutfits();   /* los trajes del armario cargan aparte */
     return true;
@@ -588,8 +588,8 @@ export function helperOutfitLoad(id) {
 async function loadOutfits() { P.outfit = P.outfit || {}; await helperOutfitLoad(OUTFIT); outfitsReady = true; }
 function setFur(c) { for (const k in P.furDef) { const m = P.M[k], col = (c && c[k] != null ? c[k] : P.furDef[k]); m.color.set(col); m.sheenColor.set(col).lerp(_W, .45); } }
 const STAGE = ['fur', 'furD', 'tan', 'ear'];
-export function helperOutfit(id) { dress(id); monoDress(OUTFIT);
-  if (spNow() === 'mono') for (const k of STAGE) { const m = P.M[k]; m.sheenColor.copy(m.color).multiplyScalar(PETON ? .8 : .25); if (!PETON) m.color.multiplyScalar(OUTFIT === 'oro' || FANT.includes(OUTFIT) ? .7 : k === 'tan' ? .3 : k === 'ear' ? .36 : .28); }   /* el foco del teatro lavaba a blanco la cara del mono */
+export function helperOutfit(id) { dress(id); const gold = OUTFIT === 'oro' || FANT.includes(OUTFIT); monoDress(OUTFIT, PETON ? 1 : gold ? .6 : .32, PETON ? .8 : .25);
+  if (spNow() !== 'pudu') for (const k of STAGE) { const m = P.M[k]; m.sheenColor.copy(m.color).multiplyScalar(PETON ? .8 : .25); if (!PETON) m.color.multiplyScalar(gold ? .7 : k === 'tan' ? .3 : k === 'ear' ? .36 : .28); }   /* el foco del teatro lavaba a blanco la cara del mono */
   lookFur(); }   /* la ropa nueva también se ajusta a la guata */
 export const helperBody = (D, now) => lookSet(D, now);   // cómo está el pudú según «Tu pudú» (js/look.js)
 export const helperSpecies = sp => { if (ok) { setSpecies(sp); helperOutfit(OUTFIT); } };   // pudú o mono (js/mono.js)

@@ -10,6 +10,7 @@ export function build(K) {
 
   // materiales
   const tela = felt(0xf3f2ec, { sheen: .6 }), telaDS = felt(0xf3f2ec, { sheen: .6, side: DS });
+  const orej = [];   // orejitas dentro del casco (el pingüino no tiene)
   const gris = new THREE.MeshPhysicalMaterial({ color: 0xc4c9d2, metalness: .55, roughness: .32, clearcoat: .5 });
   const grisO = new THREE.MeshStandardMaterial({ color: 0x5a606a, metalness: .3, roughness: .5 });
   const naranjo = felt(0xf07a28);
@@ -49,7 +50,7 @@ export function build(K) {
   // orejitas cortas dentro del casco (las orejas largas no caben)
   const ge = group(up);
   for (const s of [-1, 1]) { const e = new THREE.Group(); e.position.set(s * .3, .22, -.02); e.rotation.set(-.1, s * .2, -s * .7); ge.add(e);
-    e.add(mesh(ball, M.fur, [0, .09, 0], [.07, .1, .035])); e.add(mesh(ball, M.ear, [0, .09, .02], [.042, .065, .022])); }
+    orej.push(e); e.add(mesh(ball, M.fur, [0, .09, 0], [.07, .1, .035])); e.add(mesh(ball, M.ear, [0, .09, .02], [.042, .065, .022])); }
 
   // ---------- traje acolchado ----------
   { const pr = []; for (let y = .18; y <= 1.0; y += .02) { const k = Math.sin(PI * (y - .18) / .16); pr.push(new THREE.Vector2(torsoR(y) + .035 + .016 * k * k, y)); }
@@ -99,7 +100,7 @@ export function build(K) {
 
   return {
     cap: false, ears: false, apron: false, scarf: false,
-    tick(t) {
+    tick(t) { orej.forEach(e => { e.visible = K.P.sp !== 'pingu'; });
       // luces del panel: cada una con su ritmo; antena lenta; aguja y punto de la pantalla
       lights.forEach((m, i) => { const on = Math.sin(t * (1.3 + i * .7) + i * 1.9) > (i === 2 ? -.6 : .1); m.emissiveIntensity = on ? 1.4 : .12; });
       antM.emissiveIntensity = .3 + 1.2 * Math.pow(Math.max(0, Math.sin(t * 2.4)), 6);

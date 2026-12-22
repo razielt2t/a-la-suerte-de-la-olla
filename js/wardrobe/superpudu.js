@@ -53,8 +53,8 @@ export function build(K) {
   for (const dy of [-.037, .037]) b.add(mesh(new THREE.TorusGeometry(br, .007, 5, 44), metal, [0, by + dy, 0], null, [Math.PI / 2, 0, 0]));
   b.add(mesh(new THREE.BoxGeometry(.15, .1, .026), metal, [0, by, br + .006]));
   b.add(mesh(new THREE.BoxGeometry(.1, .056, .012), rojo, [0, by, br + .022]));
-  b.add(mesh(new THREE.BoxGeometry(.014, .04, .008), amarillo, [-.016, by, br + .03]));       // la P de la hebilla
-  b.add(mesh(new THREE.TorusGeometry(.012, .005, 4, 12, Math.PI * 1.2), amarillo, [-.008, by + .008, br + .03], null, [0, 0, -Math.PI * .6]));
+  const hp = new THREE.Group(); b.add(hp); hp.add(mesh(new THREE.BoxGeometry(.014, .04, .008), amarillo, [-.016, by, br + .03]));       // la P de la hebilla
+  hp.add(mesh(new THREE.TorusGeometry(.012, .005, 4, 12, Math.PI * 1.2), amarillo, [-.008, by + .008, br + .03], null, [0, 0, -Math.PI * .6]));
 
   // ---------- escudo del pecho: amarillo con borde rojo y una P grande (doblado sobre el pecho) ----------
   const shield = s => { const sh = new THREE.Shape();
@@ -73,7 +73,7 @@ export function build(K) {
     x.fillStyle = '#d52232'; x.fillText(L, X(.008), Y(.0));
     x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.ellipse(X(-.06), Y(.085), .035 * k, .014 * k, -.3, 0, Math.PI * 2); x.fill();
   });
-  const emblemTex = emblem('P'), emblemM = emblem('M');   // M cuando lo usa el mono
+  const EM = {}, emblemTex = EM.P = emblem('P');   // la letra del personaje que lo usa
   const bendChest = (g, cy, out) => { const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = cy + p.getY(i), r = torsoR(y) + .015 + out; p.setXYZ(i, x, y, Math.sqrt(Math.max(0, r * r - x * x))); }
     p.needsUpdate = true; g.computeVertexNormals(); return g; };
@@ -145,7 +145,7 @@ export function build(K) {
 
   return { cap: false, apron: false, scarf: false,
     tick(t, dt, st) {
-      crest.map = K.P.sp === 'mono' ? emblemM : emblemTex;
+      { const L = K.P.L || 'P'; hp.visible = L === 'P'; crest.map = EM[L] ||= emblem(L); }
       const want = st && (st.mood === 'cheer' || st.mood === 'laugh') ? 1.7 : st && st.mood === 'desperate' ? 1.3 : 1;
       gust += (want - gust) * Math.min(1, (dt || 0) * 2);
       shapeCape(t);

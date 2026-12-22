@@ -867,6 +867,28 @@ const PLACES = {
 };
 
 // ───────────────────────── pudú chibi ─────────────────────────
+// [cuerpo, oscuro, claro], f: patas; head/ear/tail arman lo propio de cada uno (js/especies.js)
+const MINI = {
+  puma: { c: ['#d3924c', '#5e3a20', '#fbecd2'], f: '#fbecd2',
+    head(b, { G, D, T }) { b.add(G.sph, T, [0, -.1, .2], 0, [.32, .2, .24]); for (const x of [-.055, .055]) b.add(G.sph, T, [x, -.07, .28], 0, [.14, .11, .12]); b.add(G.sph, '#d0646a', [0, -.03, .34], 0, [.07, .045, .04]); for (const x of [-.15, .15]) b.add(G.sph, D, [x, -.07, .24], 0, [.05, .12, .04]); },
+    ear(b, { G, C, D }) { b.add(G.sph, C, [.02, .14, 0], 0, [.19, .2, .08]); b.add(G.sph, '#e9988a', [.02, .13, .03], 0, [.11, .13, .04]); b.add(G.sph, D, [.03, .21, -.01], 0, [.12, .09, .07]); },
+    tail(b, { G, C, D }) { for (let i = 0; i < 9; i++) b.add(G.sph, i > 6 ? D : C, [.1 + Math.sin(i / 8 * 2) * .28, .16 + i * .05, -.26 - Math.sin(i / 8 * 3) * .06], 0, .085); } },
+  pingu: { c: ['#33436e', '#1c2542', '#fbf8ee'], f: '#f08a24',
+    head(b, { G, T }) { for (const x of [-.11, .11]) b.add(G.sph, T, [x, .02, .13], 0, [.27, .3, .3]); b.add(G.sph, T, [0, -.13, .12], 0, [.4, .26, .32]); b.add(G.cone, '#f08a24', [0, -.06, .36], [Math.PI / 2, 0, 0], [.14, .2, .1]); for (const x of [-.13, .13]) b.add(G.cone, '#ffc22e', [x, .24, .1], [-.3, 0, x > 0 ? -.8 : .8], [.05, .18, .05]); },
+    tail(b, { G, C }) { b.add(G.cone, C, [0, .1, -.26], [-2, 0, 0], [.16, .16, .06]); } },
+  alpaca: { c: ['#f3e2c4', '#cdab7e', '#fff6e4'], f: '#6b4a3c',
+    head(b, { G, C, T }) { b.add(G.sph, T, [0, -.09, .24], 0, [.23, .23, .28]); b.add(G.sph, '#5e4038', [0, -.04, .37], 0, [.07, .045, .04]); for (const [x, y, z, r] of [[0, .23, .14, .17], [-.13, .22, .1, .15], [.13, .22, .1, .15], [-.28, .03, .02, .15], [.28, .03, .02, .15], [-.25, -.14, .05, .16], [.25, -.14, .05, .16]]) b.add(G.sph, C, [x, y, z], 0, r); },
+    ear(b, { G, C }) { b.add(G.sph, C, [-.01, .24, -.04], [0, 0, -.25], [.1, .32, .07]); b.add(G.sph, '#f3aca0', [-.01, .24, -.01], [0, 0, -.25], [.055, .22, .04]); },
+    tail(b, { G, C }) { b.add(G.sph, C, [0, .3, -.26], 0, .17); for (const x of [-.13, .13]) b.add(G.sph, C, [x, .42, .1], 0, .15); } },
+  chancho: { c: ['#f6a9b2', '#c9606e', '#ffc9c8'], f: '#8a5058',
+    head(b, { G, T }) { b.add(G.sph, T, [0, -.09, .19], 0, [.32, .2, .24]); b.add(G.cyl, '#ee8d98', [0, -.04, .32], [Math.PI / 2, 0, 0], [.17, .1, .14]); for (const x of [-.035, .035]) b.add(G.sph, '#8a5058', [x, -.04, .375], 0, [.03, .045, .02]); b.add(G.sph, '#8a5058', [.12, .06, .12], 0, [.26, .26, .3]); },
+    ear(b, { G, C }) { b.add(G.sph, C, [.02, .13, 0], 0, [.18, .17, .07]); b.add(G.cone, C, [.03, .17, .07], [2.1, 0, 0], [.16, .17, .06]); },
+    tail(b, { G, C }) { for (let i = 0; i < 12; i++) b.add(G.sph, C, [.06 + Math.cos(i * .8) * .05, .26 + Math.sin(i * .8) * .05, -.24 - i * .012], 0, .04); } },
+  quiltro: { c: ['#8f7a68', '#50392c', '#fbeedb'], f: '#fbeedb',
+    head(b, { G, D, T }) { b.add(G.sph, D, [.12, .05, .12], 0, [.27, .28, .3]); b.add(G.sph, T, [0, -.1, .22], 0, [.26, .21, .28]); b.add(G.sph, '#15100d', [0, -.035, .355], 0, [.095, .07, .06]); b.add(G.sph, T, [0, .2, .15], 0, [.1, .2, .16]); for (const x of [-.05, .05]) b.add(G.cone, T, [x, -.22, .2], [Math.PI, 0, 0], [.08, .12, .06]); },
+    ear(b, { G, D }) { b.add(G.cone, D, [.0, .15, 0], [0, 0, -.15], [.17, .28, .08]); b.add(G.cone, '#dc9488', [.0, .13, .03], [0, 0, -.15], [.09, .18, .04]); },
+    tail(b, { G, C, T }) { for (let i = 0; i < 7; i++) b.add(G.sph, i > 5 ? T : C, [-.08 - Math.sin(i / 6 * 2.2) * .22, .2 + i * .06, -.25], 0, .1); } },
+};
 function buildPudu(W) {
   const M = W.M, root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
   const BR = '#8d5a3b', HD = '#9b6644', MZ = '#e3c09a';
@@ -920,10 +942,24 @@ function buildPudu(W) {
   rig.add(bodyM); head.add(headM); sp.mono = [bodyM, headM];
   const earM = subMesh({ M }, b => { b.add(G.sph, B2, [.1, -.06, 0], 0, [.24, .24, .08]); b.add(G.sph, '#f6b8a0', [.1, -.06, .03], 0, [.16, .16, .04]); }).geometry;
   for (const e of ears) { const o = new THREE.Mesh(earM, M.vc); e.add(o); sp.mono.push(o); }
+  const top = head;
+  // los demás personajes: cada miniatura se arma recién cuando toca (mini)
+  const mini = id => {
+    const d = MINI[id]; if (sp[id] || !d) return; const [C, D, T] = d.c, X = { G, C, D, T };
+    const body = subMesh({ M }, b => {
+      b.add(G.sph, C, [0, .3, 0], 0, [.51, .5, .47]); b.add(G.sph, '#fffdf7', [0, .29, .12], 0, [.44, .42, .3]);
+      for (const x of [-.07, .07]) b.add(G.box, '#9cc4e8', [x, .28, .265], 0, [.035, .22, .02]);
+      b.add(G.tor, '#fffdf7', [0, .49, .03], [Math.PI / 2 - .3, 0, 0], [.38, .38, .5]);
+      for (const x of [-.11, .11]) { b.add(G.cyl8, id === 'pingu' ? d.f : C, [x, .09, .08], 0, [.1, .16, .1]); b.add(G.sph, d.f, [x, .03, .12], 0, [.14, .07, .19]); }
+      for (const x of [-.2, .2]) { b.add(G.sph, C, [x, .31, .1], [0, 0, x > 0 ? .4 : -.4], id === 'pingu' ? [.07, .3, .16] : [.1, .2, .1]); if (id !== 'pingu') b.add(G.sph, T, [x * 1.2, .23, .13], 0, .085); }
+      d.tail(b, X);
+    }), head = subMesh({ M }, b => { b.add(G.sph, C, [0, 0, 0], 0, [.59, .55, .56]); d.head(b, X); });
+    rig.add(body); top.add(head); sp[id] = [body, head]; if (!d.ear) return; const g = subMesh({ M }, b => d.ear(b, X)).geometry; for (const e of ears) { const q = new THREE.Mesh(g, M.vc); e.add(q); sp[id].push(q); }
+  };
   root.scale.setScalar(PUDU_S / 1.25);   // modelo mide ~1.25 con gorro
   const shadow = new THREE.Mesh(track0(W, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), track0(W, new THREE.MeshBasicMaterial({ map: M.blob, color: '#3b2a55', transparent: true, opacity: .38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })));
   shadow.renderOrder = 2;
-  return { sp, root, rig, head, eyes, ears, hat, hatMat, shadow, ear: 0, earV: 0 };
+  return { sp, mini, root, rig, head, eyes, ears, hat, hatMat, shadow, ear: 0, earV: 0 };
 }
 function track0(W, o) { W.track.push(o); return o; }
 
@@ -950,7 +986,7 @@ function makePlan(W, opt, rm) {
 
 // ───────────────────────── estado por reproducción ─────────────────────────
 function resetWorld(W, P, outfit, fat = 0, sp = 'pudu') {
-  for (const k in W.pud.sp) W.pud.sp[k].forEach(o => { o.visible = k === (sp === 'mono' ? 'mono' : 'pudu'); });
+  W.pud.mini(sp); if (!W.pud.sp[sp]) sp = 'pudu'; for (const k in W.pud.sp) W.pud.sp[k].forEach(o => { o.visible = k === sp; });
   for (const k in W.pud.sp) W.pud.sp[k][0].scale.set(1 + fat * .4, 1, 1 + fat * .4);   /* tan gordito como en «Tu pudú» */
   const c = new THREE.Color();
   for (let i = 0; i < NLV; i++) { W.nodeIM.setColorAt(i, c.set(i <= P.from ? '#ffc93c' : '#efe6d6')); W.nodeIM.setMatrixAt(i, _m.makeTranslation(W.nodePos[i])); }

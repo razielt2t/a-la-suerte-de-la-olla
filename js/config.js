@@ -1,5 +1,5 @@
 // Constantes del juego. Todo lo que se ajusta para balancear está aquí.
-export const VERSION = '2.38';
+export const VERSION = '2.39';
 export const W = 380, H = 560, LINE = 84, SPAWN = 44, G = 1500;
 export const R = [28, 31, 35, 40, 46, 53, 60, 68, 76, 86];   // radio por nivel
 export const SC = [1, 3, 6, 10, 15, 21, 28, 36, 45, 55];     // puntos al crear cada nivel

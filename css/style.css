@@ -1316,16 +1316,19 @@ canvas#helperc.cu{transition:opacity .4s ease-out,transform .55s cubic-bezier(.2
 @media(prefers-reduced-motion:reduce){.hv.h0 .hd{animation:none}}
 /* instrucciones: agarrar y lanzar comida */
 .hv.hg{margin:6px auto;overflow:hidden}
-.hv.hg .gs{position:absolute;bottom:6px;left:84px;width:46px;height:46px;object-fit:contain}
-.hv.hg .gs.g2{left:150px;width:58px;height:58px}
-.hv.hg .gm{position:absolute;left:0;top:0;width:48px;height:48px;animation:hgm 3.2s ease-in-out infinite}
-.hv.hg .gp{position:absolute;left:0;top:0;width:48px;height:48px;object-fit:contain;animation:hgr 3.2s ease-in-out infinite}
+.hv.hg svg{position:absolute;inset:0;width:100%;height:100%}.hv.hg .gf svg{position:static}
+.hv.hg .ge{fill:none;stroke:#e8574a;stroke-width:7;stroke-linecap:round;stroke-dasharray:60;animation:hge 3.2s infinite}
+.hv.hg .gl{fill:none;stroke:#2b1408;stroke-width:7;stroke-linecap:round;stroke-dasharray:.1 13;animation:hgl 3.2s infinite}
+.hv.hg .gs{position:absolute;right:14px;top:6px;width:48px;height:48px;object-fit:contain}
+.hv.hg .gm{position:absolute;left:60px;top:54px;width:48px;height:48px;animation:hgm 3.2s infinite}
+.hv.hg .gp{position:absolute;left:0;top:0;width:48px;height:48px;object-fit:contain}
 .hv.hg .gf img,.hv.hg .gf svg{width:46px;height:46px;display:block}
-.hv.hg .gf{position:absolute;left:12px;top:22px;width:46px;animation:hgf 3.2s ease-in-out infinite}
-@keyframes hgm{0%,22%{transform:translate(18px,74px)}50%{transform:translate(120px,46px)}64%{transform:translate(168px,-6px)}82%{transform:translate(172px,10px);opacity:1}100%{transform:translate(172px,10px);opacity:0}}
-@keyframes hgr{0%,18%{transform:scale(1)}24%,50%{transform:scale(1.12)}64%{transform:rotate(150deg)}82%,100%{transform:rotate(300deg)}}
-@keyframes hgf{0%{transform:translate(-30px,60px);opacity:0}16%{transform:translate(0,0);opacity:1}50%{transform:translate(0,0);opacity:1}58%,100%{transform:translate(-10px,30px);opacity:0}}
-@media(prefers-reduced-motion:reduce){.hv.hg .gm,.hv.hg .gp,.hv.hg .gf{animation:none}.hv.hg .gm{transform:translate(110px,46px)}}
+.hv.hg .gf{position:absolute;left:66px;top:62px;width:46px;animation:hgf 3.2s ease-in-out infinite}
+@keyframes hge{0%,14%{stroke-dashoffset:60}42%,60%{stroke-dashoffset:0;opacity:1}63%,100%{opacity:0;stroke-dashoffset:0}}
+@keyframes hgl{0%,20%{opacity:0}40%,60%{opacity:1}66%,100%{opacity:0}}
+@keyframes hgm{0%,14%{transform:none;animation-timing-function:ease-in-out}42%{transform:translate(-5px,4px)}60%{transform:translate(-5px,4px);animation-timing-function:cubic-bezier(.2,.6,.5,1)}78%{transform:translate(88px,-46px) rotate(200deg) scale(1);opacity:1}86%{transform:translate(98px,-48px) scale(1.25);opacity:1}100%{transform:translate(98px,-48px) scale(1.25);opacity:0}}
+@keyframes hgf{0%{transform:translate(20px,30px);opacity:0}12%{transform:none;opacity:1}42%,60%{transform:translate(-44px,28px);opacity:1}72%,100%{transform:translate(-50px,44px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.hv.hg *{animation:none!important}.hv.hg .gf{transform:translate(-44px,28px)}}
 /* mango de la base: se toma y se mueve para agitar la olla */
 #potGrip{position:absolute;left:50%;bottom:-22px;z-index:6;width:min(34%,124px);height:32px;margin-left:calc(min(34%,124px) / -2);display:flex;align-items:center;justify-content:space-between;padding:0 10px;box-sizing:border-box;border-radius:17px;
  background:linear-gradient(#e0a466,#b06a2f 48%,#7c4218);border:3px solid #3b1d0a;box-shadow:inset 0 3px 0 rgba(255,235,200,.45),inset 0 -4px 0 rgba(0,0,0,.3),0 4px 6px rgba(0,0,0,.45);
@@ -1486,6 +1489,7 @@ body:not(.menu):not(.ttl) .stage>.rim::after{content:'';position:absolute;left:-
 .ptsp{position:absolute;top:calc(78px + var(--sat));right:12px;width:52px;height:52px;z-index:3;border-radius:50%;background:radial-gradient(circle at 50% 38%,#fff6dc,#f0c77a 70%);border:4px solid #2b1408;box-shadow:0 4px 0 #2b1408;padding:0;min-height:0;display:block}
 .ptsp:active{transform:translateY(3px);box-shadow:0 1px 0 #2b1408}
 .ptsp span{position:absolute;inset:0;border-radius:50%;overflow:hidden}.ptsp img{position:absolute;left:-42%;top:-46%;width:190%;height:190%}.ptsp img:not([src]){display:none}
+.pttray.sp button{width:78px;height:78px}.pttray.sp span{position:absolute;inset:3px;border-radius:14px;overflow:hidden}.pttray.sp img{position:absolute;left:-34%;top:-30%;width:168%;height:168%;max-width:none}.pttray.sp img:not([src]){display:none}
 .ptsp i{position:absolute;right:-9px;bottom:-7px;width:24px;height:24px;border-radius:50%;background:#1f9e55;border:3px solid #2b1408;display:grid;place-items:center;box-sizing:border-box}
 .ptsp i svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
 .ptlvl svg{width:36px;height:36px;fill:#ff4d6d;stroke:#2b1408;stroke-width:2;grid-area:1/1}
