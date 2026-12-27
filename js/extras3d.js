@@ -5,7 +5,6 @@
 // API:
 //   waiter({ x, y, h, dish, side, onTake })  entra por el costado, se para bajo (x,y), recibe el plato
 //                                             (imagen `dish`) en la bandeja y se va. h = alto en px.
-//   dogShow(x, y, h) · dogMove(x, y) · dogBite() · dogHide()
 // Si WebGL falla, ok() devuelve false y main.js usa su respaldo 2D.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 
@@ -301,85 +300,6 @@ export function waiter({ x, y, h = 120, dish, foods, side = 1, rise = false } = 
     deliver: (gx, dir, cb) => { st.gx = gx; st.mir = dir; st.dcb = cb; busy(9); },
   };
 }
-
-/* ---------- perrito ---------- */
-let dog = null;
-function buildDog() {
-  const g = new THREE.Group(), head = new THREE.Group(); g.add(head);
-  head.add(mesh(ball, M.dog, null, [.5, .44, .44]));
-  head.add(mesh(ball, M.tan, [0, -.16, .32], [.26, .19, .2]));
-  head.add(mesh(ball, M.nose, [0, -.05, .5], [.09, .07, .07]));
-  const tongue = mesh(ball, M.tongue, [0, -.34, .4], [.1, .16, .04]); head.add(tongue);
-  const ears = [-1, 1].map(s => { const e = new THREE.Group(); e.position.set(s * .42, .2, 0); e.add(mesh(ball, M.dogD, [s * .06, -.28, 0], [.14, .34, .1])); e.rotation.z = s * .25; head.add(e); return e; });
-  const pup = eyes(head, .1, .38, .17, .09);
-  const paws = [-1, 1].map(s => { const p = mesh(ball, M.dog, [s * .32, -.55, .35], [.16, .11, .16]); g.add(p); return p; });
-  return { g, head, tongue, ears, pup, paws };
-}
-export function dogShow(x, y, h = 90) {
-  busy(8);
-  if (!init()) return false; dogHide();
-  const D = buildDog(), sc = h / 1.1; D.g.scale.setScalar(sc); S.add(D.g);
-  const d = dog = { D, x, y, tx: x, ty: y, rise: 0, bite: 0, bye: false, t: 0 };
-  at(D.g, x, y + h);
-  acts.add({ g: D.g, tick(dt, T) {
-    d.t += dt; d.rise = ease(d.rise, d.bye ? 0 : 1, d.bye ? 6 : 9, dt);
-    d.x = ease(d.x, d.tx, 7, dt); d.y = ease(d.y, d.ty, 7, dt); d.bite = Math.max(0, d.bite - dt * 2.5);
-    D.head.rotation.z = Math.sin(T * 5) * .12; D.head.scale.set(1 + d.bite * .15, 1 - d.bite * .2, 1);
-    D.tongue.scale.y = .16 * (1 + .35 * Math.sin(T * 14)); D.ears.forEach((e, i) => e.rotation.z = (i ? 1 : -1) * (.25 + Math.sin(T * 6 + i) * .15));
-    at(D.g, d.x, d.y + (1 - d.rise) * h * 1.3); D.g.visible = d.rise > .02;
-    return !(d.bye && d.rise < .02);
-  } });
-  start(); return true;
-}
-/* ---------- gato títere que cae al caldo: chapotea asustado hasta que lo sacas (o se roba una pieza y arranca) ---------- */
-export function cat(x, y, h = 70) {
-  busy(8); if (!init()) return null;
-  const g = new THREE.Group(), fur = felt(0xe8913a), lt = felt(0xfff0dc), pk = felt(0xff8aa8);
-  const body = mesh(ball, fur, [0, .35, 0], [.55, .45, .45]); g.add(body);
-  const head = new THREE.Group(); head.position.set(0, .95, .05); g.add(head);
-  head.add(mesh(ball, fur, null, [.5, .44, .44])); head.add(mesh(ball, lt, [0, -.12, .3], [.26, .18, .16]));
-  for (const sd of [-1, 1]) { head.add(mesh(new THREE.ConeGeometry(.16, .32, 4), fur, [sd * .3, .4, 0], null, [0, 0, -sd * .35])); head.add(mesh(new THREE.ConeGeometry(.08, .16, 4), pk, [sd * .3, .38, .05], null, [0, 0, -sd * .35]));
-    for (const k of [-1, 1]) head.add(mesh(new THREE.CylinderGeometry(.008, .008, .42, 4), M.black, [sd * .32, -.1 + k * .04, .36], null, [0, 0, Math.PI / 2 + sd * k * .15])); }
-  for (let i = 0; i < 3; i++) head.add(mesh(new THREE.TorusGeometry(.2, .035, 6, 12, Math.PI * .7), felt(0xb85a1a), [0, .3 - i * .02, .2 + i * .08], null, [-.9 - i * .2, 0, Math.PI * .65]));
-  eyes(head, .08, .34, .16, .14); head.add(mesh(ball, pk, [0, -.06, .44], .06));
-  const mouth = mesh(ball, M.black, [0, -.2, .42], [.09, .02, .04]); head.add(mouth);
-  const paws = [-1, 1].map(sd => { const p = mesh(ball, lt, [sd * .55, .55, .25], .14); g.add(p); return p; });
-  const tail = mesh(new THREE.CapsuleGeometry(.06, .5, 4, 8), fur, [-.45, .5, -.2], null, [0, 0, .8]); g.add(tail);
-  g.scale.setScalar(h / 1.5); S.add(g);
-  const c = { x, y, tx: x, ty: y, t: 0, mode: 'fall', vy: 0, done: false, yy: y - 400 };
-  acts.add({ g, tick(dt, T) {
-    c.t += dt;
-    if (c.mode === 'fall') { c.vy += 1400 * dt; c.yy += c.vy * dt; if (c.yy >= c.ty) { c.yy = c.ty; c.mode = 'swim'; c.onSplash?.(); } }
-    else if (c.mode === 'swim') { c.x = ease(c.x, c.tx, 3, dt); c.yy = ease(c.yy, c.ty + Math.sin(T * 5) * 4, 8, dt); paws.forEach((p, i) => { p.position.y = .55 + Math.sin(T * 14 + i * Math.PI) * .18; }); mouth.scale.y = .02 + Math.abs(Math.sin(T * 7)) * .07; head.rotation.z = Math.sin(T * 6) * .2; tail.rotation.z = .8 + Math.sin(T * 9) * .5; }
-    else { c.vy += 1600 * dt; c.x += c.vx * dt; c.yy += c.vy * dt; g.rotation.z += dt * 8 * Math.sign(c.vx || 1); if (c.yy > innerHeight + 200) c.done = true; }
-    at(g, c.x, c.yy); g.rotation.y = Math.sin(T * 1.5) * .4;
-    return !c.done;
-  } });
-  start();
-  return { get x() { return c.x; }, get y() { return c.yy; }, h, swim: () => c.mode === 'swim', move(x, y) { c.tx = x; c.ty = y; }, onSplash(f) { c.onSplash = f; },
-    out(dir = 1) { c.mode = 'out'; c.vx = dir * 420; c.vy = -900; }, remove() { c.done = true; } };
-}
-// bota vieja que cae al caldo y flota (si no la sacas, sube el caldo)
-export function boot(x, y, h = 60) {
-  busy(8); if (!init()) return null;
-  const g = new THREE.Group(), lea = new THREE.MeshStandardMaterial({ color: 0x5a3a1e, roughness: .55 }), sole = new THREE.MeshStandardMaterial({ color: 0x1e1612, roughness: .8 });
-  g.add(mesh(new THREE.CylinderGeometry(.28, .32, .8, 14), lea, [-.18, .75, 0])); g.add(mesh(ball, lea, [.12, .3, 0], [.6, .3, .32])); g.add(mesh(new THREE.BoxGeometry(1.3, .1, .66), sole, [.05, .02, 0]));
-  for (let i = 0; i < 4; i++) g.add(mesh(new THREE.TorusGeometry(.1, .02, 4, 10), felt(0xe8dcc0), [-.02, .45 + i * .14, .28], null, [0, 0, Math.PI / 2]));
-  g.add(mesh(ball, felt(0x9adc5a), [-.18, 1.17, 0], [.12, .04, .12]));
-  g.scale.setScalar(h / 1.3); S.add(g);
-  const c = { x, tx: x, ty: y, yy: y - 400, vy: 0, mode: 'fall', done: false };
-  acts.add({ g, tick(dt, T) {
-    if (c.mode === 'fall') { c.vy += 1400 * dt; c.yy += c.vy * dt; if (c.yy >= c.ty) { c.yy = c.ty; c.mode = 'swim'; c.onSplash?.(); } }
-    else if (c.mode === 'swim') { c.x = ease(c.x, c.tx, 3, dt); c.yy = ease(c.yy, c.ty + Math.sin(T * 2.5) * 3, 6, dt); g.rotation.z = Math.sin(T * 1.7) * .25; }
-    else { c.vy += 1600 * dt; c.x += c.vx * dt; c.yy += c.vy * dt; g.rotation.z += dt * 9 * Math.sign(c.vx || 1); if (c.yy > innerHeight + 200) c.done = true; }
-    at(g, c.x, c.yy); g.rotation.y = .5 + Math.sin(T) * .3; return !c.done;
-  } });
-  start();
-  return { swim: () => c.mode === 'swim', move(x, y) { c.tx = x; c.ty = y; }, onSplash(f) { c.onSplash = f; }, out(dir = 1) { c.mode = 'out'; c.vx = dir * 420; c.vy = -900; }, remove() { c.done = true; } };
-}
-export function dogMove(x, y) { if (dog) { dog.tx = x; dog.ty = y; } }
-export function dogBite() { if (dog) dog.bite = 1; }
-export function dogHide() { if (dog) { dog.bye = true; dog = null; } }
 
 /* ---------- taller de títeres: TODOS los personajes son títeres de fieltro con boca que se abre (como el chef y el pudú) ---------- */
 // Elenco con personalidad; cada uno sale con su pinta. hair: tipo de peinado/sombrero.
@@ -728,3 +648,11 @@ export function flyPlate(from, to, done) {   // plato vacío que vuela de la mes
     if (u >= 1) { done?.(); return false; } return true; } });
 }
 export const _rinfo = () => R && { calls: R.info.render.calls, tris: R.info.render.triangles, prog: R.info.programs?.length, geo: R.info.memory.geometries, tex: R.info.memory.textures, size: [R.domElement.width, R.domElement.height], pr: R.getPixelRatio(), shadow: R.shadowMap.enabled };   /* diagnóstico */
+
+/* ---------- taller prestado a los cuentos (js/fieltro.js): piezas para armar personajes y retrato en un lienzo aparte ---------- */
+function retrato(g, k, [x0, y0, x1, y1], q = 2.4) {   /* k: tamaño de una unidad; caja en medidas de la escena (y hacia abajo) */
+  const w = Math.ceil((x1 - x0) * q), h = Math.ceil((y1 - y0) * q), pr = R.getPixelRatio(), vis = S.children.map(o => [o, o.visible]); vis.forEach(([o]) => { if (!o.isLight && !o.target) o.visible = false; });
+  const b = new THREE.Group(); b.scale.set(k, k, k); b.add(g); S.add(b); R.setPixelRatio(1); R.setSize(w, h, false); C.left = x0; C.right = x1; C.top = -y0; C.bottom = -y1; C.updateProjectionMatrix(); S.updateMatrixWorld(true); R.render(S, C);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(R.domElement, 0, 0); S.remove(b); vis.forEach(([o, v]) => { o.visible = v; }); R.setPixelRatio(pr); size(); rodsTick(); if (run) R.render(S, C); return c;
+}
+export const taller = () => init() ? { THREE, M, mesh, ball, felt, persona: buildPerson, HEMI, CAST, ZOMBIES, retrato } : null;

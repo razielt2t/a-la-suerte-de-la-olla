@@ -51,7 +51,7 @@
  </div>
  <div class="strip" id="strip" aria-label="La receta: de lo más chico a la meta"></div>
  <div class="orders" id="orders" hidden><div class="medalbar" id="medalbar" aria-label="Puntaje para cada medalla"><i id="mbFill"></i><span class="mk"></span><span class="mk"></span><span class="mk"></span><b id="mbTxt"></b></div><div class="fevbar" aria-label="Fiebre de cocina"><small>Fiebre</small><span><i id="fevFill"></i></span></div><div class="ladder" id="ladder" aria-label="La cadena: junta 2 iguales para subir al siguiente plato"></div><div class="tks" id="tks" aria-label="Comandas del chef"></div></div>
- <div class="mid"><div class="stage"><div id="lights" aria-hidden="true"></div><div class="shell" aria-hidden="true"><i class="h l"></i><i class="h r"></i></div><div class="rim"></div><div class="pot"><canvas id="c" width="380" height="560" aria-label="Paila de juego: toca para soltar la comida"></canvas></div><div id="evchip" aria-live="polite"></div><div id="tapHint" aria-hidden="true"><b>¡Toca para soltar!</b><i class="hand">👆</i></div><div id="toast" role="status"></div><div id="held" aria-hidden="true"></div><div id="reveal" aria-live="polite"><b></b><img alt=""></div><div id="flash" aria-hidden="true"></div><div id="banner" aria-live="polite"></div><canvas id="chefc" aria-hidden="true"></canvas><div id="bubble" aria-live="polite"></div></div></div>
+ <div class="mid"><div class="stage"><div id="lights" aria-hidden="true"></div><div class="shell" aria-hidden="true"><i class="h l"></i><i class="h r"></i></div><div class="rim"></div><div class="pot"><canvas id="c" width="380" height="560" aria-label="Paila de juego: toca para soltar la comida"></canvas></div><div id="evchip" aria-live="polite"></div><div id="coach" aria-live="polite"><b></b><i class="hand"></i></div><div id="tapHint" aria-hidden="true"><b>¡Toca para soltar!</b><i class="hand">👆</i></div><div id="toast" role="status"></div><div id="held" aria-hidden="true"></div><div id="reveal" aria-live="polite"><b></b><img alt=""></div><div id="flash" aria-hidden="true"></div><div id="banner" aria-live="polite"></div><canvas id="chefc" aria-hidden="true"></canvas><div id="bubble" aria-live="polite"></div></div></div>
  <aside>
   <div class="card"><h2>Encargos</h2><div id="miss"></div></div>
   <div class="card chainc"><h2 id="chainT">La cadena</h2><ol id="chain"></ol></div>
@@ -122,8 +122,9 @@
 </div></div>
 <div class="scr" id="s-intro"><div>
  <small class="lvtag" id="inLv"></small>
- <h2 id="inT">¡Junta 2 iguales!</h2>
- <div class="demo" id="inDemo" aria-label="Dos comidas iguales se juntan y se cocinan en la siguiente"><img class="da" alt=""><img class="db" alt=""><b class="dplus">+</b><i class="dfx"></i><img class="dc" alt=""></div>
+ <h2 id="inT"></h2>
+ <canvas class="cu" id="inCu" aria-hidden="true"></canvas>
+ <p class="cutx" id="inTx"></p>
  <p class="rule1" id="inRule"></p>
  <p class="meta" id="inMeta"></p>
  <p class="goalp" id="inGoal"></p>
@@ -143,6 +144,8 @@
 
 <div class="scr" id="s-win"><div>
  <h2 id="winT">¡Nivel superado!</h2>
+ <canvas class="cu" id="winCu" hidden aria-hidden="true"></canvas>
+ <p class="cutx" id="winTx" hidden></p>
  <img id="winImg" alt="">
  <p class="pill" id="winName"></p>
  <div class="stars" id="winStars" aria-label=""></div>

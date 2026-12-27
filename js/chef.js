@@ -500,6 +500,16 @@ const lerp = (a, b, u) => a + (b - a) * u;
 
 // ---------- cámara de cine (escena inicial): órbita alrededor de la cabeza, de un encuadre a otro ----------
 // a/b = { d: distancia, yaw: giro (0 = de frente), pitch: + desde arriba / − contrapicado, roll: plano holandés, tx, ty: corrimiento del punto mirado, sh: cámara en mano }
+/* ---------- actuar en los cuentos (js/cuentos.js): el mismo títere, dibujado en un cuadro fijo y con luz pareja; quien lo llama copia el lienzo ---------- */
+let ACTO = null; const APX = 400, AY0 = -.3, AY1 = 3.3;   /* el cuadro muestra de AY0 a AY1 (unidades del títere), centrado */
+const luzActo = on => S.children.forEach(l => { if (!l.isLight) return; if (on) { l._i = l.intensity; l.intensity = l.isHemisphereLight ? 1.25 : l.isDirectionalLight && l.position.z > 0 ? 1.7 : l.isSpotLight && l.position.y > 6 ? 45 : l.intensity; } else if (l._i != null) l.intensity = l._i; });
+export const chefCuadro = { k: 50, y0: AY0, y1: AY1, sx: SH_X, sy: SH_Y };
+export function chefActo(on) { if (!ok || !!on === !!ACTO) return; luzActo(on); if (on) { ACTO = { pid: P.pid || 'fonda' }; st.thr = st.pass = -1; st.scold = 0; downT = downV = 0; } else { const q = ACTO; ACTO = null; P.root.visible = true; P.arms.forEach(a => a.rod.visible = true); szBad = true; chefPersona(q.pid); st.mood = 'idle'; st.moodT = 0; st.talk = 0; } }
+/* o: { id, mood, habla, brazo: [x, y, z] de la mano izquierda de la pantalla, cara, gorro } */
+export function chefPinta(t, dt, o) {
+  if (!ok || !ACTO) return null; if (ACTO.id !== o.id) { ACTO.id = o.id; chefPersona(o.id, true); } Object.assign(ACTO, o); ACTO.gorro = o.gorro; st.mood = o.mood || 'idle'; st.moodT = 9; st.talk = o.habla ? Math.max(st.talk, .3) : Math.min(st.talk, .05); st.face = o.cara ?? -1; st.look = -.5;
+  const h0 = P.hat.visible; if (o.gorro === false) P.hat.visible = false; chefTick(t, dt); if (o.gorro === false) P.hat.visible = h0; return R.domElement;
+}
 let CAMO = null; const _cT = new THREE.Vector3();
 export function chefCam(a, b, dur = 1) { CAMO = a ? { a, b: b || a, t0: performance.now(), dur: Math.max(.05, dur) * 1000 } : null; }
 function camOverride() {
@@ -510,6 +520,7 @@ function camOverride() {
   C.up.set(0, 1, 0); C.lookAt(_cT); C.rotateZ(L('roll'));
 }
 function resize() {
+  if (ACTO) { if (R.getPixelRatio() !== 1) R.setPixelRatio(1); const z = R.getSize(_v); if (z.x !== APX || z.y !== APX) R.setSize(APX, APX, false); const c = (AY0 + AY1) / 2, d = (AY1 - AY0) / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2)); C.aspect = 1; C.position.set(0, c, d); C.lookAt(0, c, 0); C.updateProjectionMatrix(); return; }
   const w = Math.max(1, cwPx() | 0), h = Math.max(1, chPx() | 0);
   const pr = Math.min(MOB ? 1.25 : 2, window.devicePixelRatio || 1);
   if (R.getPixelRatio() !== pr) R.setPixelRatio(pr);
@@ -556,7 +567,7 @@ let wmRoot = null;
 function warmHidden() { if (wmRoot === P.root) return; wmRoot = P.root; const off = []; P.root.traverse(o => { if (!o.visible && !o.isLight) { let li = false; o.traverse(q => { if (q.isLight) li = true; }); if (!li) { off.push(o); o.visible = true; } } }); try { R.render(S, C); } finally { off.forEach(o => { o.visible = false; }); } }
 let HD = 0;
 export function chefTick(t, dt) {
-  if (MOB) { if (++FC & 1) { HD += +dt || 0; return; } dt = (+dt || 0) + HD; HD = 0; }   /* celular: chef y pudú se dibujan en cuadros alternados; en el que no le toca tampoco se calcula su pose */
+  if (MOB && !ACTO) { if (++FC & 1) { HD += +dt || 0; return; } dt = (+dt || 0) + HD; HD = 0; }   /* celular: chef y pudú se dibujan en cuadros alternados; en el que no le toca tampoco se calcula su pose */
   if (!ok) return;
   try {
     t = +t || 0; dt = Math.min(.1, Math.max(0, +dt || 0));
@@ -661,6 +672,7 @@ export function chefTick(t, dt) {
         else if (k < .68) { tg.copy(BONK_HI).lerp(BONK_LO, (k - .55) / .13); st.bend = lerp(BEND_HI, BEND_LO, (k - .55) / .13); }
         else { tg.copy(BONK_LO); st.bend = BEND_LO; }
       }
+      if (ACTO?.brazo && s === -1) { act = true; tg.set(...ACTO.brazo); }
       if (st.scold > 0 && s === st.scoldDir) {
         act = true;
         tg.lerp(_w.set(s * .8, 1.3 + Math.sin(t * 16) * .09, .95), sc);
@@ -727,7 +739,7 @@ export function chefTick(t, dt) {
       place(A.rod, _w, _b); A.rod.scale.y = _w.distanceTo(_b);
     }
 
-    warmHidden();
+    warmHidden(); if (ACTO) arms.forEach(a => a.rod.visible = false);
     if (MOB) { R.shadowMap.autoUpdate = false; if (FC % 6 === 0) R.shadowMap.needsUpdate = true; }   // celular: 30 cps y sombra cada 3 cuadros
     P.lote?.tick(); R.render(S, C);
   } catch (e) { console.warn('chef tick', e); ok = false; }

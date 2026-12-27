@@ -4,6 +4,7 @@
 // La física sigue en 2D: cada pieza es un objeto 3D apoyado contra la pared del fondo de la paila.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 import { W, H, R } from './config.js';
+import { CW, CH, pone } from './cuentos.js';
 
 // Recetas: cada archivo js/models/<id>.js exporta RECIPE = { id, name, scene, models: [10 pasos], icons? }.
 // Se cargan las que existan; si una falla, el juego sigue sin ella.
@@ -203,6 +204,33 @@ const BOIL = Array.from({ length: 5 }, () => ({ x: Math.random() * W, z: ZW + 30
 const steamTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 const STEAM = Array.from({ length: 8 }, (_, i) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: steamTex, transparent: true, depthWrite: false, opacity: 0 })); m.userData = { a: i / 8, v: .25 + Math.random() * .2, x: Math.random() * W, ph: Math.random() }; scene.add(m); return m; });
 const fire = new THREE.PointLight('#ff7a2a', 0, 520, 1.6); fire.position.set(W / 2, -H - 30, ZW + 60); scene.add(fire);
+/* cuento en la pared: las siluetas se arman en una imagen aparte (20 veces por segundo, un solo dibujo) y esa imagen se
+   pega muy suave en la pared del fondo. Así las piezas no se transparentan entre ellas y casi no cuesta */
+const MUR = (() => {
+  const RW = 608, RH = 480, rt = new THREE.WebGLRenderTarget(RW, RH, { depthBuffer: false, samples: 0 }), sc = new THREE.Scene(), oc = new THREE.OrthographicCamera(0, CW, 0, CH, -1, 1);
+  const pm = new THREE.ShaderMaterial({ uniforms: { t: { value: null } }, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'attribute float al;varying vec2 u;varying float a;void main(){u=uv;a=al;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform sampler2D t;varying vec2 u;varying float a;void main(){vec4 q=texture2D(t,u);gl_FragColor=vec4(q.rgb,q.a*a);}' });
+  const dm = new THREE.ShaderMaterial({ uniforms: { t: { value: rt.texture }, o: { value: 0 }, k: { value: new THREE.Vector3() } }, transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform sampler2D t;uniform float o;uniform vec3 k;varying vec2 u;void main(){vec2 e=smoothstep(vec2(0.),vec2(.09,.07),u)*smoothstep(vec2(0.),vec2(.09,.05),1.-u);vec4 q=texture2D(t,u);float l=dot(q.rgb,vec3(.3,.59,.11))/max(q.a,.01);float a=q.a*o*e.x*e.y*(1.-.22*l);gl_FragColor=vec4(k*a,a);}' });
+  const pl = new THREE.Mesh(new THREE.PlaneGeometry(W - 6, (W - 6) * CH / CW), dm); pl.position.set(W / 2, -244, ZW + 6); pl.renderOrder = 1; pl.visible = false; scene.add(pl);
+  let me = null, e = null, kx = null, last = -1, P = 0;
+  const arma = x => {
+    if (me) { sc.remove(me); me.geometry.dispose(); pm.uniforms.t.value?.dispose(); } e = x; const K = .75, D = x.parts, ord = D.map((d, i) => i).sort((a, b) => D[b].h - D[a].h), AW = 1024, at = []; let px = 0, py = 0, rh = 0;
+    for (const i of ord) { const w = Math.ceil(D[i].w * 2 * K), h = Math.ceil(D[i].h * 2 * K); if (px + w + 2 > AW) { px = 0; py += rh + 2; rh = 0; } at[i] = [px, py, w, h]; px += w + 2; rh = Math.max(rh, h); }
+    const AH = Math.ceil((py + rh) / 4) * 4, cv = document.createElement('canvas'); cv.width = AW; cv.height = AH; const c = cv.getContext('2d'); D.forEach((d, i) => c.drawImage(d.cv, ...at[i]));
+    const tx = new THREE.CanvasTexture(cv); tx.flipY = false; tx.colorSpace = THREE.NoColorSpace; tx.generateMipmaps = false; tx.minFilter = THREE.LinearFilter; pm.uniforms.t.value = tx;
+    const n = D.length, g = new THREE.BufferGeometry(), uv = new Float32Array(n * 8), ix = []; at.forEach(([a, b, w, h], i) => { uv.set([a / AW, b / AH, (a + w) / AW, b / AH, (a + w) / AW, (b + h) / AH, a / AW, (b + h) / AH], i * 8); ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); });
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 12), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('al', new THREE.BufferAttribute(new Float32Array(n * 4), 1).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(ix); me = new THREE.Mesh(g, pm); me.frustumCulled = false; sc.add(me);
+  };
+  return { put(x, p, op) {   /* x: escena de cuentos.js; p: avance del cuento; op: qué tan visible */
+    if (!x) { pl.visible = false; return; } if (x !== e) { arma(x); P = p; last = -1; } pl.visible = true; dm.uniforms.o.value = op; if (x !== kx) { kx = x; const n = parseInt(x.c[0].slice(1), 16); dm.uniforms.k.value.set((n >> 16 & 255) / 340, (n >> 8 & 255) / 340, (n & 255) / 340); } pl._p = p;
+  }, tick(t) {
+    if (!pl.visible || !me || (last >= 0 && Math.abs(t - last) < .048)) return; P += (pl._p - P) * (last < 0 ? 1 : Math.min(1, Math.abs(t - last) * 1.2)); last = t;
+    const A = me.geometry.attributes, q = A.position.array, al = A.al.array; e.parts.forEach((d, i) => { const v = pone(d, t, P), c = Math.cos(v.r), s = Math.sin(v.r), x0 = -d.ax * v.sx, x1 = (d.w - d.ax) * v.sx, y0 = -d.ay * v.sy, y1 = (d.h - d.ay) * v.sy, k = i * 12;
+      q[k] = v.x + x0 * c - y0 * s; q[k + 1] = v.y + x0 * s + y0 * c; q[k + 3] = v.x + x1 * c - y0 * s; q[k + 4] = v.y + x1 * s + y0 * c; q[k + 6] = v.x + x1 * c - y1 * s; q[k + 7] = v.y + x1 * s + y1 * c; q[k + 9] = v.x + x0 * c - y1 * s; q[k + 10] = v.y + x0 * s + y1 * c;
+      al[i * 4] = al[i * 4 + 1] = al[i * 4 + 2] = al[i * 4 + 3] = Math.max(0, Math.min(1, v.a)); }); A.position.needsUpdate = A.al.needsUpdate = true;
+    const au = ren.shadowMap.autoUpdate, nu = ren.shadowMap.needsUpdate; ren.shadowMap.autoUpdate = ren.shadowMap.needsUpdate = false; ren.setRenderTarget(rt); ren.clear(); ren.render(sc, oc); ren.setRenderTarget(null); ren.shadowMap.autoUpdate = au; ren.shadowMap.needsUpdate = nu;
+  } };
+})();
+export const mural = (x, p = 0, op = .3) => MUR.put(x, p, op);
 function setPot(id) {
   if (potId === id) return; potId = id; const th = { ...(POTS[id] || POTS.fonda), a: '#9aa2ac', b: '#3a4048' };   // olla de metal para todas: acero por dentro
   for (const m of [back, floor, ...sides]) { const old = m.geometry, p = old.parameters; m.geometry = clay(p.width, p.height, p.widthSegments, p.heightSegments, m !== back, th); old.dispose(); }
@@ -291,7 +319,7 @@ export function render(menu, list, pw, ph, time, env = {}) {
     for (const k in MAT) { const me = p.ms[k], ol = p.os[k]; me.material = V[k]; if (geo[k]) { me.geometry = ol.geometry = geo[k]; me.visible = true; ol.visible = false; } else me.visible = ol.visible = false; }   // contorno apagado: aplanaba la comida
   }
   for (; i < pool.length; i++) pool[i].g.visible = false;
-  ren.render(scene, cam); return canvas;
+  MUR.tick(time); ren.render(scene, cam); return canvas;
 }
 
 // ---------- imágenes de cada pieza (siguiente, menús, portada, cadena, compartir) ----------

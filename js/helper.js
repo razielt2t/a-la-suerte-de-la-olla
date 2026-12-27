@@ -512,6 +512,14 @@ function action(o, dt) {
 
 // ---------- cámara de cine (escena inicial): órbita alrededor de la cabeza, de un encuadre a otro ----------
 // a/b = { d: distancia, yaw: giro (0 = de frente), pitch: + desde arriba / − contrapicado, roll: plano holandés, tx, ty: corrimiento del punto mirado, sh: cámara en mano }
+/* ---------- actuar en los cuentos: igual que el chef (ver js/chef.js) ---------- */
+let ACTO = null; const APX = 320, AY0 = -.05, AY1 = 2.75;
+const luzActo = on => S.children.forEach(l => { if (!l.isLight) return; if (on) { l._i = l.intensity; l.intensity = l.isHemisphereLight ? 1.25 : l.isDirectionalLight && l.position.z > 0 ? 1.7 : l.isSpotLight && l.position.y > 6 ? 45 : l.intensity; } else if (l._i != null) l.intensity = l._i; });
+export const helperCuadro = { k: 44, y0: AY0, y1: AY1 };
+export function helperActo(on) { if (!ok || PETON || !!on === !!ACTO) return; luzActo(on); if (on) { ACTO = { mes: P.counter.visible }; st.act = null; downT = downV = 0; ZT = ZC = 0; } else { P.counter.visible = ACTO.mes; ACTO = null; P.arms.forEach(a => a.userData.rod.visible = true); szBad = true; st.temp = null; st.tempT = 0; st.base = 'calm'; st.talk = 0; st.face = -1; st.hold = st.has = true; } }
+export function helperPinta(t, dt, o) {   /* o: { mood, habla, cara, plato } */
+  if (!ok || !ACTO) return null; st.base = o.mood || 'calm'; st.temp = null; st.tempT = 0; st.hold = st.has = !!o.plato; st.pace = 0; st.talk = o.habla ? Math.max(st.talk, .3) : 0; st.face = o.cara ?? 1; helperTick(t, dt); return R.domElement;
+}
 let CAMO = null; const _cT = new THREE.Vector3();
 export function helperCam(a, b, dur = 1) { CAMO = a ? { a, b: b || a, t0: performance.now(), dur: Math.max(.05, dur) * 1000 } : null; }
 function camOverride() {
@@ -522,6 +530,7 @@ function camOverride() {
   C.up.set(0, 1, 0); C.lookAt(_cT); C.rotateZ(L('roll'));
 }
 function resize() {
+  if (ACTO) { if (R.getPixelRatio() !== 1) R.setPixelRatio(1); const z = R.getSize(_v); if (z.x !== APX || z.y !== APX) R.setSize(APX, APX, false); const c = (AY0 + AY1) / 2, d = (AY1 - AY0) / 2 / Math.tan(THREE.MathUtils.degToRad(C.fov / 2)); C.aspect = 1; C.position.set(0, c, d); C.lookAt(0, c, 0); C.updateProjectionMatrix(); P.counter.visible = false; return; }
   const w = Math.max(1, cwPx() | 0), h = Math.max(1, chPx() | 0);
   const pr = Math.min(MOB ? 1.25 : 2, window.devicePixelRatio || 1);
   if (R.getPixelRatio() !== pr) R.setPixelRatio(pr);
@@ -656,7 +665,7 @@ let wmRoot = null;
 function warmHidden() { if (wmRoot === P.root) return; wmRoot = P.root; const off = []; P.root.traverse(o => { if (!o.visible && !o.isLight) { let li = false; o.traverse(q => { if (q.isLight) li = true; }); if (!li) { off.push(o); o.visible = true; } } }); try { R.render(S, C); } finally { off.forEach(o => { o.visible = false; }); } }
 let HD = 0;
 export function helperTick(t, dt) {
-  if (MOB && !SNAPB) { if (!(++FC & 1)) { HD += +dt || 0; return; } dt = (+dt || 0) + HD; HD = 0; }
+  if (MOB && !SNAPB && !ACTO) { if (!(++FC & 1)) { HD += +dt || 0; return; } dt = (+dt || 0) + HD; HD = 0; }
   if (P.knife) { P.kT = Math.max(0, (P.kT || 0) - (dt || 0)); P.knife.visible = !ZT && P.kT > 0; const c = Math.max(0, Math.sin(t * 9)); P.knife.rotation.z = -.5 - c * c * .8; }   // aparece solo un rato después de lanzar: pica la pieza que sigue
   if (!ok) return;
   try {
@@ -787,7 +796,7 @@ export function helperTick(t, dt) {
     }
 
     if (SNAPB) return;
-    warmHidden();
+    warmHidden(); if (ACTO) arms.forEach(a => a.userData.rod.visible = false);
     if (MOB) { R.shadowMap.autoUpdate = false; if (FC % 6 === 3) R.shadowMap.needsUpdate = true; }   /* en los cuadros que el chef descansa: nunca dibujan los dos en el mismo cuadro */   // celular: 30 cps y sombra cada 3 cuadros
     P.lote?.tick(); R.render(S, C);
   } catch (e) { console.warn('ayudante tick', e); ok = false; }

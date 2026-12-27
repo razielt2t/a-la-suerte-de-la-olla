@@ -14,7 +14,7 @@ Juego de fusión con física, con comida chilena. Sueltas comidas en una paila d
 Los módulos de JavaScript no cargan si abres `index.html` con doble clic. Hay que servir la carpeta:
 
 ```powershell
-python -m http.server 8765 -d C:\trabajo\juegos\paila
+python -m http.server 8765 -d D:\a-la-suerte-de-la-olla
 ```
 
 Después abre http://localhost:8765 en el navegador.
