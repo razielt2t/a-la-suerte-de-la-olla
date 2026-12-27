@@ -39,7 +39,7 @@ export function step(S, dt, onMerge) {
   if (b.some(o => o.dead)) S.b = b.filter(o => !o.dead);   /* solo arma un arreglo nuevo si algo se mezcló */
   for (const o of S.b) {
     const r = rad(o);
-    if (o.fly > 0) { if (rebota(o, r, H - (S.lvl || 0))) { o.sv += .9; thud = Math.max(thud, .25); } o.a += o.fx * o.fv * .5 * dt / r; continue; }
+    if (o.fly > 0) { if (rebota(o, r, H - (S.lvl || 0))) { o.sv += .9; thud = Math.max(thud, .25); } o.a = gira(o.a || 0, o.fx, o.fy, o.fb, dt); continue; }
     if (o.x < r) { o.x = r; if (o.vx < 0) o.vx *= -.35; }
     if (o.x > W - r) { o.x = W - r; if (o.vx > 0) o.vx *= -.35; }
     const fl = H - (S.lvl || 0);
@@ -59,7 +59,9 @@ function rebota(o, r, fl) {
   return n;
 }
 export const tocadas = (S, o) => new Set(S.b.filter(q => q !== o && !q.dead && Math.hypot(q.x - o.x, q.y - o.y) < rad(o) + rad(q) + 3));
-export function lanza(o, ux, uy, dist, v, fsk) { o.fx = ux; o.fy = uy; o.fly = o.f0 = dist; o.fv = v; o.fsk = fsk; }
+// la comida se inclina hacia donde va: la cabeza adelante, o la base (b) si viene de arriba, para no quedar de guata al revés
+export function gira(a, ux, uy, b, dt) { const t = b ? Math.atan2(-ux, uy) : Math.atan2(ux, -uy), d = Math.atan2(Math.sin(t - a), Math.cos(t - a)); return a + d * Math.min(1, dt * 16); }
+export function lanza(o, ux, uy, dist, v, fsk, b) { o.fb = b; o.fx = ux; o.fy = uy; o.fly = o.f0 = dist; o.fv = v; o.fsk = fsk; }
 // camino que va a hacer: puntos donde dobla y con qué choca. extra = la comida que espera arriba, si le sirve
 export function camino(S, o, { x, y, r, t, wild }, ux, uy, dist, extra) {
   const F = { x, y, fx: ux, fy: uy, fsk: o ? tocadas(S, o) : null }, P = [[x, y]], fl = H - (S.lvl || 0), st = 2; let hit = null, L = 0;

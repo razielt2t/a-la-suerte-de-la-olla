@@ -1562,7 +1562,7 @@ canvas.cu{display:block;width:min(76vw,300px,38dvh);aspect-ratio:38/30;margin:6p
 @keyframes cupop{0%{transform:scale(.8)}100%{transform:none}}
 /* primera partida: una frase a la vez */
 #coach{position:absolute;inset:0;z-index:7;display:none;pointer-events:none}#coach.on{display:block}
-#coach b{position:absolute;left:4%;right:4%;top:21%;text-align:center;font:400 clamp(26px,6.6vw,38px)/1.05 'Lilita One',system-ui,sans-serif;color:#ffc93a;-webkit-text-stroke:7px #2b1408;paint-order:stroke fill;text-shadow:0 4px 0 #b5321c;animation:cupop .4s cubic-bezier(.3,1.6,.5,1)}
+#coach b{position:absolute;left:-6%;right:-6%;top:21%;text-align:center;font:400 clamp(20px,min(6.6vw,3.5vh),38px)/1.05 'Lilita One',system-ui,sans-serif;color:#ffc93a;-webkit-text-stroke:7px #2b1408;paint-order:stroke fill;text-shadow:0 4px 0 #b5321c;animation:cupop .4s cubic-bezier(.3,1.6,.5,1)}
 #coach .hand{position:absolute;opacity:0;margin:-8px 0 0 -22px;font-style:normal}#coach .hand img{width:64px;height:64px;display:block;filter:drop-shadow(0 4px 0 rgba(43,20,8,.6))}
 body.coach4 .ladder{animation:coachp .7s ease-in-out infinite alternate;z-index:8}@keyframes coachp{to{transform:scale(1.1);box-shadow:0 0 0 5px #ffd35a,0 0 30px #ffd35a}}
 #s-intro .lvtag{display:block;text-align:center;color:#ffd9a0;opacity:1;font-size:min(14px,3.6vw);letter-spacing:.03em;white-space:nowrap;margin:2px 0 4px}
@@ -1572,7 +1572,7 @@ body.encuento #chefc,body.encuento #helperc{visibility:hidden!important}
 .hv.hz path{fill:none;stroke:#fffaf0;stroke-width:4;stroke-linecap:round;stroke-dasharray:.1 5;animation:hzl 3s infinite}
 .hv.hz .gs,.hv.hz .gp{position:absolute;width:50px;height:50px;object-fit:contain}.hv.hz .gs{left:161px;top:26px}.hv.hz .gp{left:41px;top:50px;animation:hzp 3s infinite}
 .hv.hz .gf{position:absolute;left:52px;top:62px;width:46px;animation:hzf 3s infinite}.hv.hz .gf img,.hv.hz .gf svg{position:static;width:46px;height:46px;display:block}
-@keyframes hzf{0%,12%{transform:none;opacity:1}42%,54%{transform:translate(-36px,20px);opacity:1}60%,100%{transform:translate(-36px,20px);opacity:0}}
+@keyframes hzf{0%,12%{transform:none;opacity:1}42%,54%{transform:translate(74px,-46px);opacity:1}60%,100%{transform:translate(74px,-46px);opacity:0}}
 @keyframes hzl{0%,14%{opacity:0}42%,58%{opacity:1}66%,100%{opacity:0}}
 @keyframes hzp{0%,56%{transform:none;opacity:1}68%{transform:translate(79px,-50px)}74%,90%{transform:translate(112px,-28px);opacity:1}96%,100%{transform:translate(112px,-28px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.hv.hz .gp,.hv.hz .gf,.hv.hz path{animation:none}}
