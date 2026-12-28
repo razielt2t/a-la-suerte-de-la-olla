@@ -162,7 +162,7 @@ function startGame(mode, menuId, seed, target) {
   aInit(); setMenu(menuId); S = fresh(mode, menuId, seed, target);
   if (mode === 'daily' && D.daily[seed]) S.practice = true;
   evReset(); noirReset(); msgEnd = 0; msgPr = 0; msgQ = null; chipT = 0; $('evchip')?.classList.remove('on', 'mini'); danger = 0; grace = 0; parts = []; texts = []; rings = []; combo = 0; shown = 0; hold = 0; aim = false; cv.classList.remove('aim'); $('score').textContent = '0';
-  { const wm = ['arabe', 'china', 'japon', 'alien', 'infierno', 'zombi'].includes(S.menu); AU.musMode?.(mode === 'level' ? (wm ? 'mundo' : S.L.i % 2 ? 'bistro' : 'arcade') : 'cueca', S.menu); } renderLadder(); renderMissions(); renderOrders(); ui();
+  AU.musMode?.(mode === 'level' ? 'mundo' : 'cueca', S.menu); renderLadder(); renderMissions(); renderOrders(); ui();
   const go = () => { if (mode === 'level') { if (insSeen()) newRecipe(); else how(newRecipe); } else show('play'); musStart(); };   /* la primera vez: instrucciones con dibujos */
   if (mode === 'level' && !storySeen() && CH && HP) { musStop(); story(go); } else go();   /* la primera vez: escena del chef y el pudú */
   D.stats.games++; if (!D.stats.menus.includes(menuId)) D.stats.menus.push(menuId); if (mode === 'free') D.menu = menuId; save();
@@ -783,9 +783,11 @@ const P3 = (x, y, r) => is3() ? R3.proj(x, y, r) : [x, y];
 function px(e) { const b = cv.getBoundingClientRect(), rx = (e.clientX - b.left) / b.width * W, y = (e.clientY - b.top) / b.height * H, x = is3() ? R3.unprojX(rx, SPAWN, R[S.cur]) : rx; return { x: Math.max(0, Math.min(W, x)), y, rx }; }
 /* dos gestos distintos:
    GR = agarrar una comida de la olla: va con tu dedo y al soltarla cae. Sin línea, sin fuerza, sin rebote.
-   AIM = lanzar la que espera arriba: sale derecho HACIA TU DEDO y la línea llega hasta él; más lejos el dedo = más rápido. Sin mover = cae derecho.
-         Con el dedo en la franja de arriba, solo se corre. No frena: choca y rebota con la física de la olla. */
-let GR = null, AIM = null;   // AIM: { sx, sy: donde apoyó, rx, y: el dedo ahora, mv, off, k: fuerza 0..1, v, c }
+   TOQUE (corto y sin arrastrar) = la que espera arriba se pone ahí y cae.
+   AIM = MANTENER apretado (o arrastrar) = lanzarla desde donde está, sin moverla de lugar: sale derecho hacia tu dedo; más lejos = más rápido.
+         Para arrepentirse, subir el dedo sobre la línea y soltar. No frena: choca y rebota con la física de la olla. */
+const MANT = 220, CORRE = 14;   // ms apretado / cuánto se arrastra para que deje de ser un toque
+let GR = null, AIM = null;   // AIM: { sx, sy: donde apoyó, rx, y: el dedo ahora, mv, on: ya se está lanzando, off: sin línea, k: fuerza 0..1, v, d, c }
 /* ---------- primera partida: se aprende jugando, con el reloj detenido ---------- */
 const coach = { n: 0, t: 0, a: null, b: null, mv: 0 }, COACH = ['', '', '¡Junta dos iguales!', 'Muévela a su igual', 'Cocina lo que pide el plato'];
 function coachTo(n) {   /* 1 soltar · 2 juntar · 3 mover · 4 el plato · 0 listo: parte el reloj */
@@ -829,27 +831,29 @@ function grabTick() {
   let vx = (tx - o.x) * 18, vy = (ty - o.y) * 18 - G * PSTEP; const v = Math.hypot(vx, vy), mx = 1500; if (v > mx) { vx *= mx / v; vy *= mx / v; } o.vx = vx; o.vy = vy;
 }
 function grabEnd(e) {
-  const g = GR; GR = null; if (!g) return; const o = g.o; if (!o.held) { ax = e ? px(e).x : ax; drop(); return; }   /* toque: suelta comida como siempre */
+  const g = GR; GR = null; if (!g) return; const o = g.o; if (!o.held) { if (performance.now() - g.t0 < MANT * 1.6) { ax = e ? px(e).x : ax; drop(); } return; }   /* toque: se pone ahí y cae */
   coach.mv = clock; o.held = 0; o.vx = Math.max(-90, Math.min(90, o.vx * .12)); o.vy = 0;   /* se queda donde la dejaste y cae derecha */
 }
-function aimStart(p) { AIM = { sx: p.rx, sy: p.y, mv: 0, off: true, k: 0, st: 0 }; ax = p.x; aimMove(p); }
+function aimStart(p) { AIM = { sx: p.rx, sy: p.y, rx: p.rx, y: p.y, t0: performance.now(), mv: 0, on: false, off: true, k: 0, st: -1 }; }
 function aimMove(p) {
-  const g = AIM, [wx, wy, r] = waitXY(); g.rx = p.rx; g.y = p.y; g.mv = Math.max(g.mv, Math.hypot(p.rx - g.sx, p.y - g.sy));
-  g.off = p.y < Math.max(P3(wx, LINE, r)[1], P3(wx, wy + r, r)[1]); if (g.off) { ax = p.x; g.sx = p.rx; g.sy = p.y; g.mv = 0; return; }
-  if (g.mv > 10) tapHint(false); aimCalc(); const q = Math.round(g.k * 8); if (q !== g.st) { if (q > g.st && g.mv > 10) { sfx('tick'); buzz(6); } g.st = q; }
+  const g = AIM; if (p) { g.rx = p.rx; g.y = p.y; g.mv = Math.max(g.mv, Math.hypot(p.rx - g.sx, p.y - g.sy)); }
+  if (!g.on) { if (g.mv <= CORRE && performance.now() - g.t0 < MANT) return; g.on = true; tapHint(false); buzz(12); sfx('click'); }
+  const [wx, wy, r] = waitXY(); g.off = g.y < Math.max(P3(wx, LINE, r)[1], P3(wx, wy + r, r)[1]); if (g.off) return;
+  aimCalc(); const q = Math.round(g.k * 8); if (q !== g.st) { if (q > g.st && g.st >= 0) { sfx('tick'); buzz(6); } g.st = q; }
 }
 /* mientras apuntas, la comida gira y queda mirando hacia donde va a salir */
 let WA = 0; const waitA = () => WA + (RM ? 0 : Math.sin(clock * 3) * .12 * Math.max(0, 1 - Math.abs(WA) * 4) * (AIM && !AIM.off ? 0 : 1));
-function aimTurn(dt) { const g = AIM; WA = g && !g.off && g.v ? gira(WA, g.v[0], g.v[1], dt) : Math.abs(WA) < .004 ? 0 : WA * Math.max(0, 1 - dt * 12); }
+function aimTurn(dt) { if (AIM && !AIM.on) aimMove(); const g = AIM; WA = g && !g.off && g.v ? gira(WA, g.v[0], g.v[1], dt) : Math.abs(WA) < .004 ? 0 : WA * Math.max(0, 1 - dt * 12); }
 function aimCalc() {   // de la comida al dedo, derecho
   const g = AIM, [x, y, r] = waitXY(), me = { x, y, r, t: S.cur, wild: S.wildNext };
-  let [fx, fy] = unP(g.rx, g.y, r); if (g.mv <= 10) fx = x;   /* recién apoyó el dedo: queda justo debajo, cae derecho */
+  let [fx, fy] = unP(g.rx, g.y, r);
   for (const q of S.b) if (!q.dead && !q.burnt && (q.t === me.t || q.wild || me.wild) && Math.hypot(q.x - fx, q.y - fy) < rad(q) * 1.25) { fx = q.x; fy = q.y; break; }   /* el dedo está sobre una igual: va a su centro */
   const dx = fx - x, dy = Math.max(8, fy - y), l = Math.hypot(dx, dy), ux = dx / l, uy = dy / l, m = ux > .01 ? (W - r - x) / ux : ux < -.01 ? (r - x) / ux : 1e9;
   g.k = Math.min(1, l / 440); g.v = [ux, uy]; g.d = l > m ? m + (l - m) * 6 : l; g.c = camino(S, me, ux, uy); return me;   /* pasar el dedo de la pared alarga la línea hacia el rebote */
 }
-function aimEnd() {
-  const g = AIM; if (!g) return; if (g.off || g.mv <= 10) { AIM = null; drop(); return; }   /* toque: cae derecho, como siempre */
+function aimEnd(e) {
+  const g = AIM; if (!g) return; if (!g.on) { AIM = null; WA = 0; ax = px(e).x; drop(); return; }   /* toque: se pone ahí y cae */
+  if (g.off) { AIM = null; return; }   /* se arrepintió */
   aimCalc(); AIM = null; const [ux, uy] = g.v, v = 620 + g.k * 840, x0 = ax, a0 = WA; sfx('whoosh'); buzz(10 + g.k * 20 | 0);
   const go = () => { if (scr !== 'play' || !S || cool > 0) return; const n = S.b.length; ax = x0; drop(); const w = S.b[S.b.length - 1]; if (S.b.length > n && w.drop) { w.a = a0; lanza(w, ux, uy, v); } }; cool > 0 ? setTimeout(go, cool * 1000 + 30) : go();
 }
@@ -865,7 +869,7 @@ function puntitos(c, me, path, k, max) {   // solo puntitos chicos y suaves, has
     c.globalAlpha = .85 * (1 - .55 * f) * Math.min(1, (q - s0) / gap + .15); c.beginPath(); c.arc(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, 2.4 - .6 * f, 0, 7); c.fill(); } }
   c.restore();
 }
-cv.addEventListener('pointermove', e => { const p = px(e); if (GR) return grabMove(p); if (AIM) return aimMove(p); ax = p.x; });
+cv.addEventListener('pointermove', e => { const p = px(e); if (GR) return grabMove(p); if (AIM) return aimMove(p); if (e.pointerType === 'mouse' && !e.buttons) ax = p.x; });
 cv.addEventListener('pointerdown', e => {
   if (scr !== 'play' || AIM || GR) return; e.preventDefault(); const p = px(e);
   if (scareThief(p)) return;
@@ -878,7 +882,7 @@ cv.addEventListener('pointerdown', e => {
   try { cv.setPointerCapture(e.pointerId); } catch (_) { }
   if (S.dying) return; const [wx, wy, r] = waitXY(), [qx, qy] = P3(wx, wy, r); if (Math.hypot(qx - p.rx, qy - p.y) < r * 1.1 || !grabAt(p)) aimStart(p);
 });
-cv.addEventListener('pointerup', e => { if (GR) grabEnd(e); else aimEnd(); });
+cv.addEventListener('pointerup', e => { if (GR) grabEnd(e); else aimEnd(e); });
 cv.addEventListener('pointercancel', aimStop);
 $('spoonB').onclick = () => {
   if (scr !== 'play' || !S || S.spoons <= 0) return; aInit(); aim = !aim; cv.classList.toggle('aim', aim); $('spoonB').classList.toggle('on', aim);
@@ -1274,7 +1278,7 @@ let FINGER = '<svg viewBox="0 0 40 48"><path d="M14 46 q-8-10-11-18 q-2-5 3-6 q3
 let howI = 0, howNext = null;
 function howSteps() { const it = Math.min(2, SPAWN_MAX - 1), o = (S?.ord || [])[0], dish = o ? o.t : Math.min(4, items.length - 1);
   return [
-    ['Suelta o lanza', `<div class="hv hz"><svg viewBox="0 0 220 130"><path d="M100 28 L195 68 L150 105" pathLength="100"/></svg><img class="gp" alt="" src="${URLS[1]}"><i class="gf">${FINGER}</i></div>`, '<b>Toca</b> y la comida cae.<br><b>Apunta</b> y sale lanzada.'],
+    ['Suelta o lanza', `<div class="hv hz"><svg viewBox="0 0 220 130"><path d="M100 28 L195 68 L150 105" pathLength="100"/></svg><img class="gp" alt="" src="${URLS[1]}"><i class="gf">${FINGER}</i></div>`, '<b>Toca</b> y cae ahí.<br><b>Mantén</b> y sale lanzada.'],
     ['Junta dos iguales', `<div class="demo go"><img class="da" alt="" src="${URLS[it]}"><img class="db" alt="" src="${URLS[it]}"><b class="dplus">+</b><i class="dfx"></i><img class="dc" alt="" src="${URLS[it + 1]}"></div>`, 'Dos <b>iguales</b> se juntan.'],
     ['Mueve la comida', `<div class="hv hg"><img class="gs" alt="" src="${URLS[it]}"><span class="gm"><img class="gp" alt="" src="${URLS[it]}"><i class="gf">${FINGER}</i></span></div>`, '<b>Arrastra</b> una comida<br>hasta su igual.'],
     ['Arma el plato', `<div class="ladder hv3"><div class="lplate n2"><div class="pl"><img class="ing on" alt="" src="${URLS[Math.max(2, dish - 1)]}"><img class="ing" alt="" src="${URLS[dish]}"></div></div></div>`, 'Cocina lo que<br>pide el <b>plato</b>.'],

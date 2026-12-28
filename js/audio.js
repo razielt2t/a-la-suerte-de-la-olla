@@ -2,7 +2,8 @@
 // y sus efectos de sonido, tal como estaban en la versión de una sola página (_archivo/v3-una-pagina.html).
 
 const A = { c: null, m: null, s: null, noise: null, on: { mus: true, sfx: true } };
-const midi = n => 440 * 2 ** ((n - 69) / 12);
+let KEY = 0;   // tono de la música: cambia cada tantas partes (los efectos siempre en 0)
+const midi = n => 440 * 2 ** ((n + KEY - 69) / 12);
 
 export function aInit() {
   try {
@@ -114,7 +115,8 @@ export const SFX = {
     const mel = [72, 76, 79, 76, 81, 79, 76, 74, 72, 76, 79, 84, 83, 79, 81, 83, 84, 0, 79, 76, 77, 81, 79, 77, 76, 79, 84, 79, 76, 74, 72, 0];
     const bas = [48, 55, 53, 55, 48, 55, 50, 55];
     const n = Math.floor(dur / (b / 2));
-    for (let i = 0; i < n; i++) { const t = t0 + i * b / 2, m = mel[i % mel.length]; if (m) pluck(m, t, .22, .05, 'triangle', 5200, g);
+    const o = Math.random() < .5 ? 16 : 0;   /* parte por una mitad o por la otra */
+    for (let i = 0; i < n; i++) { const t = t0 + i * b / 2, m = mel[(i + o) % mel.length]; if (m) pluck(m, t, .22, .05, 'triangle', 5200, g);
       if (i % 2 === 0) { pluck(bas[(i / 2 | 0) % bas.length], t, .3, .07, 'sine', 900, g); }
       if (i % 4 === 2) hiss(t, .03, 6000, .03, g); if (i % 8 === 4) clap(t, .08, g); }
     g.gain.setValueAtTime(1, t0 + dur - .5); g.gain.linearRampToValueAtTime(0, t0 + dur); },
@@ -185,12 +187,21 @@ async function bakeSfx() {
 if (location.hostname === 'localhost') window.__bk = BK;
 for (const k of Object.keys(SFX)) { const f = SFX[k]; SFX[k] = (...a) => { if (A.off) return f(...a); const now = performance.now() / 1000, g = GAP_S[k] || 0; if (g && now - (lastS[k] ?? -9) < g) { if (k === 'jackpot') SFX_coin(3); return; } lastS[k] = now; if (playBk(k, a)) return; return f(...a); }; RAW[k] = f; }
 function SFX_coin(n) { try { SFX.coin(n); } catch (e) { } }
+/* para que no canse: cada pista tiene varias partes; al terminar una se elige otra que no sea de las últimas, con otro arreglo y a veces otro tono.
+   v: 0 melodía sola · 1 a dos voces · 2 una octava arriba, con otro instrumento · 3 medio pasaje solo de base y después entra la melodía */
+const PT = { m: '', sec: '', v: 0, k: 0, n: 0, old: [], fix: null };
+const otra = (l, no) => { const q = l.filter(x => !no.includes(x)); return q[Math.random() * q.length | 0]; };
+function parte(m, s, len, secs) {
+  KEY = PT.k; if (s % len && PT.m === m) return PT; if (PT.m !== m) { PT.m = m; PT.old = PT.sec ? [PT.sec] : []; }
+  PT.sec = PT.fix || otra(secs, PT.old); PT.old = [...PT.old, PT.sec].slice(-Math.min(2, secs.length - 1)); PT.v = PT.fix ? 1 : s < len ? 0 : otra([0, 1, 2, 3], [PT.v]); if (PT.n++ % 2 === 0 && !PT.fix) PT.k = otra([0, 2, -2, 3, -3], [PT.k]); KEY = PT.k; return PT;
+}
+const calla = (b, n) => PT.v === 3 && b < n / 2;   // en el arreglo 3 la primera mitad va sin melodía
 // acordeón (musette): tres osciladores apenas desafinados con trémolo
 function accord(ns, t, dur, v, d) { const c = A.c; ns.forEach(n => [1, 1.0045, .9962].forEach((det, j) => { const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(); o.type = j ? 'sawtooth' : 'square'; o.frequency.value = midi(n) * det; f.type = 'lowpass'; f.frequency.value = 2300; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v / 3, t + .025); g.gain.setValueAtTime(v / 3 * .85, t + Math.max(.03, dur - .05)); g.gain.linearRampToValueAtTime(0, t + dur); o.connect(f).connect(g).connect(d); o.start(t); o.stop(t + dur + .02); })); }
 
 // ───────── tercera pista: "bistró" (vals musette de chef) ─────────
 // Original: Re menor / Fa mayor, 3/4 en corcheas (6 pasos por compás). Bajo "um", acorde "pa-pa" de acordeón, melodía de acordeón.
-const BCH = { Dm: [38, [62, 65, 69]], A7: [45, [61, 64, 67]], Gm: [43, [62, 67, 70]], E7: [40, [62, 64, 68]], F: [41, [60, 65, 69]], C7: [36, [60, 64, 70]], Bb: [46, [62, 65, 70]], D7: [38, [60, 66, 69]] };
+const BCH = { Dm: [38, [62, 65, 69]], A7: [45, [61, 64, 67]], Gm: [43, [62, 67, 70]], E7: [40, [62, 64, 68]], F: [41, [60, 65, 69]], C7: [36, [60, 64, 70]], Bb: [46, [62, 65, 70]], D7: [38, [60, 66, 69]], D: [38, [62, 66, 69]], G: [43, [62, 67, 71]], Em: [40, [64, 67, 71]] };
 const BSEC = {
   A: { ch: ['Dm', 'Dm', 'A7', 'A7', 'A7', 'A7', 'Dm', 'Dm', 'Gm', 'Gm', 'Dm', 'Dm', 'E7', 'A7', 'Dm', 'Dm'],
     m: [[62, 65, 69, -1, 74, -1], [73, 74, 73, 74, 77, -1], [76, -1, 73, -1, 69, -1], [67, -1, -1, 0, 64, 65], [67, 69, 70, -1, 73, -1], [76, -1, 79, -1, 76, 73], [74, -1, -1, 69, -1, 65], [62, -1, -1, 0, 0, 0],
@@ -198,30 +209,43 @@ const BSEC = {
   B: { ch: ['F', 'F', 'C7', 'C7', 'C7', 'C7', 'F', 'F', 'Bb', 'F', 'D7', 'Gm', 'Gm', 'A7', 'Dm', 'A7'],
     m: [[72, -1, 69, -1, 65, -1], [67, 69, 70, 72, 74, -1], [72, -1, 70, -1, 67, -1], [64, -1, -1, 0, 67, 70], [76, -1, 74, -1, 72, -1], [70, -1, 67, -1, 64, -1], [65, 67, 69, 70, 72, -1], [77, -1, -1, 0, 0, 0],
       [74, -1, 77, -1, 74, -1], [72, -1, 69, -1, 65, -1], [66, 69, 72, -1, 74, -1], [70, -1, -1, 0, 67, 70], [74, -1, 72, 70, 69, 67], [69, -1, 73, -1, 76, -1], [74, -1, -1, 69, -1, -1], [61, -1, 64, 67, 69, 70]] },
+  C: { ch: ['D', 'D', 'A7', 'A7', 'A7', 'A7', 'D', 'D', 'G', 'G', 'D', 'D', 'Em', 'A7', 'D', 'A7'],   // mayor y cantado
+    m: [[78, -1, -1, -1, 76, -1], [74, -1, -1, -1, 69, -1], [73, -1, -1, -1, 74, -1], [76, -1, -1, -1, 0, 0], [79, -1, -1, -1, 78, -1], [76, -1, -1, -1, 73, -1], [74, -1, -1, -1, 78, -1], [81, -1, -1, -1, 0, 0],
+      [83, -1, 81, -1, 79, -1], [74, -1, 79, -1, 83, -1], [81, -1, 78, -1, 74, -1], [69, -1, -1, -1, 0, 0], [71, -1, 76, -1, 79, -1], [76, -1, 73, -1, 69, -1], [74, -1, -1, -1, -1, -1], [0, 0, 64, 67, 69, 73]] },
+  D: { ch: ['Gm', 'Gm', 'Dm', 'Dm', 'A7', 'A7', 'Dm', 'D7', 'Gm', 'Gm', 'Dm', 'Dm', 'E7', 'A7', 'Dm', 'Dm'],   // corrida
+    m: [[67, 70, 74, 70, 74, 79], [82, -1, 79, -1, 74, -1], [65, 69, 74, 69, 74, 77], [81, -1, 77, -1, 74, -1], [64, 67, 73, 67, 73, 76], [79, -1, 76, -1, 73, -1], [74, 73, 74, 77, 74, 69], [66, -1, 69, -1, 72, -1],
+      [70, 74, 79, 74, 79, 82], [86, -1, 82, -1, 79, -1], [81, 77, 74, 77, 74, 69], [65, -1, 69, -1, 74, -1], [76, -1, 74, -1, 71, -1], [73, -1, 69, -1, 67, -1], [65, 64, 65, 69, 74, -1], [62, -1, -1, 0, 0, 0]] },
 };
-const BFORM = ['A', 'B', 'A', 'B'];
 const BI = () => .175 * (1 - .14 * ix);
 function bisStep(s, t) {
-  const m = A.m, bar = Math.floor(s / 6), e = s % 6, sec = BSEC[BFORM[Math.floor(bar / 16) % BFORM.length]], b = bar % 16, [root, ch] = BCH[sec.ch[b]], d = BI(), lap = Math.floor(bar / 64);
+  const m = A.m, bar = Math.floor(s / 6), e = s % 6, P = parte('bistro', s, 96, ['A', 'B', 'C', 'D']), sec = BSEC[P.sec], b = bar % 16, [root, ch] = BCH[sec.ch[b]], d = BI();
   // um-pa-pa
   if (e === 0) { const bn = b % 2 ? (root + 7 > 52 ? root - 5 : root + 7) : root; pluck(bn, t, .38, .45, 'triangle', 800, m); sweep(110, 45, t, .1, .35, 'sine', m); }
   if (e === 2 || e === 4) { accord(ch, t, d * 1.1, .08, m); hiss(t, .05, 6000, .04, m); }
   if (ix > .5 && (e === 3 || e === 5)) hiss(t, .03 * ix, 9000, .03, m);     // pandero cuando se pone bueno
   // melodía de acordeón
-  const n = sec.m[b][e]; if (n > 0) { let k = 1; while (e + k < 6 && sec.m[b][e + k] === -1) k++; accord([n + (lap % 2 && BFORM[Math.floor(bar / 16) % 4] === 'A' ? 12 : 0)], t, k * d * .95, .12, m); if (ix > .4) pluck(n + 12, t, .25, .03 * ix, 'triangle', 7000, m); }
+  const n = calla(b, 16) ? 0 : sec.m[b][e]; if (n > 0) { let k = 1; while (e + k < 6 && sec.m[b][e + k] === -1) k++; const dur = k * d * .95;
+    if (P.v === 2) { pluck(n + 12, t, Math.max(.4, dur), .15, 'triangle', 6500, m); pluck(n, t + .01, .3, .07, 'triangle', 3500, m); }   /* caja de música */
+    else { accord([n], t, dur, .12, m); if (P.v === 1 && e % 2 === 0) { const q = [...ch].reverse().find(x => x < n - 2) || n - 12; accord([q], t, dur, .06, m); } }
+    if (ix > .4) pluck(n + 12, t, .25, .03 * ix, 'triangle', 7000, m); }
   // floreo al final de cada frase
   if (b % 8 === 7 && e >= 3) pluck(ch[e - 3] + 12, t, .3, .04, 'triangle', 6000, m);
 }
 // música: cueca original en Sol mayor, 6/8 alternado con 3/4
 const PROG = [[43, [55, 59, 62, 67]], [50, [54, 57, 60, 62]], [43, [55, 59, 62, 67]], [48, [55, 60, 64, 67]], [43, [55, 59, 62, 67]], [50, [54, 57, 60, 62]], [50, [54, 57, 60, 66]], [43, [55, 59, 62, 67]]];
 const MELO = [[71, 0, 74, 71, 69, 67], [66, 0, 69, 72, 71, 69], [67, 71, 74, 79, 0, 78], [76, 0, 72, 76, 74, 72], [71, 0, 67, 71, 74, 71], [69, 72, 0, 69, 66, 62], [66, 69, 72, 69, 66, 64], [67, 0, 0, 74, 71, 67]];
+const CG = PROG[0], CD = PROG[1], CC = PROG[3], CE = [40, [55, 59, 64, 67]], CA = [45, [57, 60, 64, 69]];
+const CSEC = { A: [PROG, MELO],
+  B: [[CC, CC, CG, CG, CD, CD, CG, CG], [[76, 0, 79, 76, 74, 72], [72, 76, 79, 84, 0, 79], [74, 0, 79, 74, 71, 67], [71, 74, 79, 83, 0, 79], [78, 0, 81, 78, 74, 72], [69, 72, 74, 78, 0, 74], [79, 78, 76, 74, 71, 69], [67, 0, 0, 0, 0, 0]]],
+  C: [[CE, CE, CA, CA, CD, CD, CG, CD], [[79, 0, 76, 71, 0, 76], [79, 83, 79, 76, 0, 0], [81, 0, 76, 72, 0, 76], [81, 84, 81, 76, 0, 0], [78, 0, 74, 69, 0, 74], [78, 81, 78, 74, 72, 69], [71, 0, 74, 79, 0, 83], [81, 78, 74, 72, 69, 66]]],
+  D: [[CG, CC, CD, CG, CE, CA, CD, CG], [[67, 71, 74, 71, 74, 79], [76, 0, 0, 79, 76, 72], [74, 78, 81, 78, 74, 69], [71, 0, 0, 74, 71, 67], [76, 79, 83, 79, 76, 71], [72, 0, 76, 81, 0, 79], [78, 76, 74, 72, 69, 66], [67, 0, 71, 67, 0, 0]]] };
 const SCALE = []; for (let n = 40; n < 100; n++) if ([7, 9, 11, 0, 2, 4, 6].includes(n % 12)) SCALE.push(n);
 const third = n => { const i = SCALE.indexOf(n); return i > 1 ? SCALE[i - 2] : n - 4; };
 const EI = .165; let mStep = 0, mT = 0, musOn = false;
 export function musStart() { if (!A.c || musOn) return; musOn = true; mT = A.c.currentTime + .08; mStep = 0; }
 export function musStop() { musOn = false; }
 function playStep(s, t) {
-  const loop = Math.floor(s / 48), bar = Math.floor(s / 6) % 8, e = s % 6, [root, ch] = PROG[bar], m = A.m, hem = bar % 2 === 1;
+  const loop = Math.floor(s / 48), bar = Math.floor(s / 6) % 8, e = s % 6, P = parte('cueca', s, 48, ['A', 'B', 'C', 'D']), [prog, melo] = CSEC[P.sec], [root, ch] = prog[bar], m = A.m, hem = bar % 2 === 1;
   const bass = hem ? [0, 2, 4] : [0, 3];
   if (bass.includes(e)) { pluck(e === 0 ? root : root + 7, t, .4, .32, 'triangle', 900, m); if (e === 0 || !hem) sweep(120, 42, t, .16, .5, 'sine', m); }
   if (e === 0 || e === 3 || (hem && e === 4)) ch.forEach((n, i) => pluck(n, t + i * .012, .28, .055, 'sawtooth', 2200, m));
@@ -229,7 +253,7 @@ function playStep(s, t) {
   else ch.forEach((n, i) => pluck(n, t + (3 - i) * .01, .18, .03, 'sawtooth', 1800, m));
   hiss(t, e % 3 === 0 ? .06 : .025, 7000, .05, m); if (e === 1 || e === 4) hiss(t + EI / 2, .02, 7000, .04, m);
   if (loop > 0 && (hem ? e % 2 === 0 : e % 3 === 0)) clap(t, .16, m);
-  if (loop > 0) { const n = MELO[bar][e]; if (n) { const v = loop % 2 ? .1 : .085; pluck(n + (loop % 3 === 2 ? 12 : 0), t, .32, v, 'triangle', 3800, m); pluck(third(n), t, .3, v * .6, 'triangle', 3000, m); } }
+  if (loop > 0 && !calla(bar, 8)) { const n = melo[bar][e]; if (n) { const v = .1; if (P.v === 2) accord([n], t, EI * 1.6, .11, m); else pluck(n, t, .32, v, 'triangle', 3800, m); if (P.v === 1) pluck(third(n), t, .3, v * .6, 'triangle', 3000, m); if (P.v === 3) pluck(n + 12, t + .01, .3, v * .6, 'triangle', 6000, m); } }
   else if (e % 2 === 0) { const n = ch[(e / 2 + bar) % ch.length] + 12; pluck(n, t, .4, .05, 'triangle', 5000, m); }
   if (bar === 7 && e >= 3 && loop % 2 === 1) [0, 1, 2].forEach(i => pluck(ch[i] + 24, t + i * EI / 3, .4, .04, 'triangle', 6000, m));
 }
@@ -237,13 +261,15 @@ function playStep(s, t) {
 // ───────── segunda pista: "arcade" para la partida ─────────
 // Original: La menor armónica, 156 BPM, 4/4 en semicorcheas. Bombo a negras, bajo a contratiempo, órgano/clave,
 // lead cuadrado, arpegios, y un "charango" (cuerdas dobles en octava) con hemiolas de cueca en los rellenos.
-// Forma: A A B K(breakdown) B A = 48 compases ≈ 74 s antes de repetir.
+// Partes de 8 compases (A, B, C, D y K = pausa) que se van eligiendo sin repetir.
 const SX = 60 / 156 / 4;
-const CHD = { Am: [45, [57, 60, 64]], F: [41, [57, 60, 65]], G: [43, [55, 59, 62]], E: [40, [56, 59, 64]], Dm: [38, [57, 62, 65]], Bb: [46, [58, 62, 65]] };
-const SECS = { A: ['Am', 'F', 'G', 'E', 'Am', 'F', 'Dm', 'E'], B: ['Dm', 'Am', 'Bb', 'E', 'Dm', 'Am', 'F', 'E'], K: ['Am', 'Am', 'F', 'F', 'Dm', 'Dm', 'E', 'E'] };
-const SONG = ['A', 'A', 'B', 'K', 'B', 'A'], FILL = ['hem', 'roll', 'roll', 'build', 'hem', 'roll'];
+const CHD = { Am: [45, [57, 60, 64]], F: [41, [57, 60, 65]], G: [43, [55, 59, 62]], E: [40, [56, 59, 64]], Dm: [38, [57, 62, 65]], Bb: [46, [58, 62, 65]], C: [36, [55, 60, 64]] };
+const SECS = { C: ['F', 'G', 'Am', 'Am', 'F', 'G', 'C', 'E'], D: ['Am', 'Dm', 'G', 'C', 'F', 'Dm', 'E', 'Am'], A: ['Am', 'F', 'G', 'E', 'Am', 'F', 'Dm', 'E'], B: ['Dm', 'Am', 'Bb', 'E', 'Dm', 'Am', 'F', 'E'], K: ['Am', 'Am', 'F', 'F', 'Dm', 'Dm', 'E', 'E'] };
+const FILL = { A: 'hem', B: 'roll', C: 'roll', D: 'hem', K: 'build' };
 // lead en corcheas: 0 silencio, -1 liga
 const LEAD = {
+  C: [[81, 0, 84, 81, 77, 0, 81, 0], [83, 0, 86, 83, 79, 0, 83, 0], [84, -1, -1, 83, 81, -1, 76, 0], [72, 76, 81, 84, 81, 76, 72, 0], [77, 81, 84, 0, 89, -1, 84, 0], [79, 83, 86, 0, 86, -1, 83, 0], [88, -1, 84, -1, 79, -1, 76, 0], [80, 76, 80, 83, 88, -1, 0, 0]],
+  D: [[76, 81, 0, 76, 81, 0, 83, 84], [86, 0, 84, 81, 77, 0, 0, 0], [74, 79, 0, 74, 79, 0, 81, 83], [84, 0, 83, 79, 76, 0, 0, 0], [72, 77, 0, 72, 77, 0, 79, 81], [81, -1, 77, -1, 74, -1, 77, 0], [76, 80, 83, 80, 86, -1, 83, 80], [81, -1, -1, -1, 0, 0, 0, 0]],
   A: [[76, 0, 72, 76, 81, 0, 79, 76], [77, 0, 76, 72, 69, 0, 72, 77], [79, 0, 74, 79, 83, 0, 81, 79], [80, 0, 76, 80, 83, 81, 80, 76],
   [81, 0, 0, 84, 83, 81, 79, 76], [77, 0, 0, 81, 79, 77, 76, 72], [74, 77, 81, 77, 74, 72, 71, 69], [68, 71, 76, 80, 83, 0, 80, 0]],
   B: [[81, -1, -1, 77, 74, -1, 77, 81], [84, -1, -1, 81, 76, -1, 81, 84], [82, -1, -1, 77, 74, -1, 77, 82], [83, -1, 80, -1, 76, -1, 74, -1],
@@ -263,7 +289,7 @@ function organ(ch, t, dur, v, d) { ch.forEach(n => { pluck(n, t, dur, v, 'square
 function pad(ch, t, dur, v, d) { const c = A.c; ch.forEach(n => { const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.value = midi(n); o.detune.value = (Math.random() - .5) * 14; f.type = 'lowpass'; f.frequency.value = 1300; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .35); g.gain.setValueAtTime(v, t + dur * .75); g.gain.linearRampToValueAtTime(0, t + dur); o.connect(f).connect(g).connect(d); o.start(t); o.stop(t + dur + .02); }); }
 function riser(t, dur, v, d) { const c = A.c, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = A.noise; s.loop = true; f.type = 'bandpass'; f.Q.value = 4; f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(7000, t + dur); g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(v, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + .04); s.connect(f).connect(g).connect(d); s.start(t); s.stop(t + dur + .05); }
 function arcStep(s, t) {
-  const d = arBus(), bi = Math.floor(s / 16) % (SONG.length * 8), p = s % 16, si = bi >> 3, b = bi & 7, sec = SONG[si], [root, ch] = CHD[SECS[sec][b]], K = sec === 'K', last = b === 7, fill = last ? FILL[si] : '';
+  const d = arBus(), p = s % 16, b = Math.floor(s / 16) & 7, P = parte('arcade', s, 128, s < 256 ? ['A', 'B', 'C', 'D'] : ['A', 'B', 'C', 'D', 'K']), sec = P.sec, [root, ch] = CHD[SECS[sec][b]], K = sec === 'K', last = b === 7, fill = last ? FILL[sec] : '';
   const lh = lay(.15), ll = lay(.3), la = lay(.45), l6 = lay(.6);
   nCount++;
   if (b === 0 && p === 0) hiss(t, .1, 5000, 1.1, d);
@@ -289,13 +315,15 @@ function arcStep(s, t) {
   if (!K) { if (p % 4 === 2) pluck(root + 12, t, .16, .3, 'sawtooth', 900, d); else if (p % 4 === 0) pluck(root, t, .12, .16, 'triangle', 600, d); }
   else if (p === 0) tone(root, t, SX * 15, .18, 'triangle', 500, d);
   // armonía: órgano en A, clave corrida en B, pad + charango en el breakdown
-  if (sec === 'A' && [0, 3, 6, 10].includes(p)) organ(ch, t, p === 0 ? .3 : .16, .04, d);
-  if (sec === 'B') { if (p === 0 || p === 6) organ(ch, t, .22, .035, d); if (p % 2 === 0) { const n = [...ch, ch[0] + 12][(p / 2) % 4] + 12; pluck(n, t, .3, .06, 'sawtooth', 5000, d); pluck(n + 12.05, t, .2, .025, 'square', 6000, d); } }
+  if ((sec === 'A' || sec === 'D') && [0, 3, 6, 10].includes(p)) organ(ch, t, p === 0 ? .3 : .16, .04, d);
+  if (sec === 'B' || sec === 'C') { if (p === 0 || p === 6) organ(ch, t, .22, .035, d); if (p % 2 === 0) { const n = [...ch, ch[0] + 12][(p / 2) % 4] + 12; pluck(n, t, .3, .06, 'sawtooth', 5000, d); pluck(n + 12.05, t, .2, .025, 'square', 6000, d); } }
   if (K) { if (p === 0 && b % 2 === 0) pad(ch, t, SX * 32, .022, d); const n = ch[s % 3] + 12; charango(n, t, s % 3 === 0 ? .09 : .05, d); }
   else if (l6 && b % 4 === 3 && !last && p % 3 === 0 && p < 15) strum(ch, t, .045 * l6, d);
   // lead
   const L = LEAD[sec];
-  if (L && ll && p % 2 === 0) { const e = p / 2, n = L[b][e]; if (n > 0) { let k = 1; while (e + k < 8 && L[b][e + k] === -1) k++; const dur = k * 2 * SX * .95, up = si === 5 && ix > .8 ? 12 : 0; tone(n + up, t, dur, .085 * ll, 'square', 3200 + ix * 3000, d); tone(n + up + .1, t, dur, .035 * ll, 'sawtooth', 4000, d); if (si === 1 || si === 5) tone(third3(n) + up, t, dur, .035 * ll, 'square', 2800, d); } }
+  if (L && ll && !calla(b, 8) && p % 2 === 0) { const e = p / 2, n = L[b][e]; if (n > 0) { let k = 1; while (e + k < 8 && L[b][e + k] === -1) k++; const dur = k * 2 * SX * .95, up = P.v === 2 && n < 80 ? 12 : 0;
+    if (P.v === 2) { charango(n + up, t, .13 * ll, d); pluck(n, t, Math.max(.2, dur), .06 * ll, 'square', 3000, d); }
+    else { tone(n, t, dur, .085 * ll, 'square', 3200 + ix * 3000, d); tone(n + .1, t, dur, .035 * ll, 'sawtooth', 4000, d); if (P.v === 1) tone(third3(n), t, dur, .035 * ll, 'square', 2800, d); } } }
   // arpegio
   if (!K && la) { const n = [ch[0] + 12, ch[1] + 12, ch[2] + 12, ch[0] + 24][[0, 1, 2, 3, 2, 1, 0, 1][p % 8]]; pluck(n, t, .09, .04 * la, 'square', 5000, d); }
 }
@@ -317,10 +345,26 @@ const WS = {
   zombi: { bpm: 108, sc: [57, 59, 60, 62, 64, 65, 68, 69, 71, 72, 74], bass: [33, 33, 38, 33, 40, 38, 40, 33], dr: 'D..kT..kD.k.T.kk', spook: true,
     mel: [[5, -1, 3, 0, 5, -1, 3, 0], [6, 5, 4, 3, 2, -1, 0, 0], [5, -1, 3, 0, 5, -1, 8, 0], [7, -1, -1, 6, 5, -1, 0, 0], [8, -1, 7, 6, 7, -1, 5, 0], [4, 5, 6, 5, 4, -1, 0, 0], [3, 2, 1, 2, 3, 4, 7, -1], [8, -1, -1, -1, 0, 0, 0, 0]] },
 };
+// otras dos partes por cocina: [bajo por compás, melodía]
+const WM = {
+  arabe: { B: [[43, 43, 38, 38, 36, 36, 38, 38], [[8, -1, 7, 6, 7, -1, 8, 0], [6, 7, 8, -1, 6, 5, 4, 0], [5, -1, 6, 5, 3, -1, 5, 0], [3, 2, 3, 5, 3, -1, 0, 0], [7, -1, 9, 8, 7, 6, 5, 0], [7, 6, 5, 4, 2, -1, 0, 0], [3, 0, 5, 0, 8, -1, 6, 5], [3, 2, 1, -1, 0, 0, 0, 0]]],
+    C: [[38, 38, 43, 43, 36, 36, 38, 38], [[10, -1, -1, 9, 8, -1, 0, 0], [0, 0, 0, 0, 5, 6, 8, 0], [11, -1, -1, 10, 9, 8, 0, 0], [0, 0, 0, 0, 8, 7, 6, 0], [9, -1, 8, 7, 9, -1, 8, 7], [6, -1, 5, 4, 6, -1, 5, 4], [3, 5, 8, 10, 9, 8, 6, 5], [8, -1, -1, -1, 0, 0, 0, 0]]] },
+  china: { B: [[40, 40, 45, 43, 40, 48, 38, 43], [[8, -1, -1, 7, 6, -1, 5, 0], [5, 6, 8, -1, 7, 6, 0, 0], [7, -1, 5, 7, 6, 5, 4, 0], [4, -1, 6, -1, 4, 3, 0, 0], [5, -1, 8, -1, 7, 6, 5, 0], [6, 5, 6, 7, 5, -1, 0, 0], [4, 5, 4, 2, 1, 2, 4, 0], [6, -1, -1, -1, 0, 0, 0, 0]]],
+    C: [[43, 38, 40, 45, 48, 43, 38, 43], [[1, 3, 4, 0, 1, 3, 4, 0], [2, 4, 7, 0, 2, 4, 7, 0], [3, 5, 6, 0, 3, 5, 6, 0], [5, -1, 7, -1, 8, -1, 0, 0], [9, -1, 8, 7, 6, -1, 7, 0], [8, -1, 6, 4, 3, -1, 0, 0], [4, 5, 7, 5, 4, 2, 4, 2], [1, -1, -1, -1, 0, 0, 0, 0]]] },
+  japon: { B: [[45, 45, 41, 40, 45, 41, 40, 45], [[8, -1, -1, -1, 9, 10, 9, 0], [8, -1, 6, -1, 0, 0, 0, 0], [7, -1, 8, 7, 6, -1, 5, 0], [4, -1, -1, -1, 0, 0, 4, 5], [6, -1, 8, -1, 10, -1, 9, 8], [7, -1, 6, 5, 3, -1, 0, 0], [4, 5, 6, -1, 7, 6, 5, 4], [3, -1, -1, -1, 0, 0, 0, 0]]],
+    C: [[40, 40, 41, 41, 45, 45, 40, 40], [[1, 0, 4, 0, 6, -1, 0, 0], [0, 0, 7, 6, 4, -1, 0, 0], [2, 0, 3, 0, 7, -1, 0, 0], [0, 0, 8, 7, 5, -1, 0, 0], [3, 5, 6, 8, -1, 0, 6, 5], [8, -1, -1, 6, 5, 3, 0, 0], [4, -1, 2, -1, 1, -1, 2, 0], [1, -1, -1, -1, 0, 0, 0, 0]]] },
+  alien: { B: [[34, 34, 36, 36, 38, 38, 40, 36], [[1, 3, 5, 7, 0, 0, 0, 0], [2, 4, 6, 8, 0, 0, 0, 0], [9, -1, -1, -1, 7, -1, -1, -1], [8, -1, 6, -1, 0, 0, 0, 0], [3, 5, 7, 9, 0, 0, 0, 0], [4, 6, 8, 10, 0, 0, 0, 0], [11, -1, 10, 9, 8, 7, 6, 5], [7, -1, -1, -1, 0, 0, 0, 0]]],
+    C: [[36, 40, 38, 34, 36, 40, 32, 36], [[5, 5, 0, 5, 8, 0, 5, 0], [7, 7, 0, 7, 10, 0, 7, 0], [6, 6, 0, 6, 9, 0, 6, 0], [4, 5, 6, 7, 8, -1, 0, 0], [5, 0, 8, 0, 10, -1, 8, 0], [7, 0, 5, 0, 3, -1, 0, 0], [1, 0, 2, 0, 3, 0, 5, 0], [7, -1, -1, -1, 0, 0, 0, 0]]] },
+  infierno: { B: [[33, 33, 28, 28, 29, 29, 28, 28], [[4, -1, 6, -1, 8, -1, 6, 0], [4, 5, 6, 4, 0, 0, 0, 0], [3, -1, 5, -1, 8, -1, 5, 0], [3, 2, 1, -1, 0, 0, 0, 0], [6, -1, 9, -1, 8, 6, 0, 0], [6, -1, 4, -1, 2, -1, 0, 0], [1, 3, 5, 8, 10, 8, 5, 3], [1, -1, -1, -1, 0, 0, 0, 0]]],
+    C: [[28, 29, 28, 29, 33, 29, 28, 28], [[8, 0, 8, 0, 9, 8, 0, 0], [9, 0, 9, 0, 11, 9, 0, 0], [10, 0, 10, 0, 11, 10, 8, 0], [9, -1, 8, -1, 6, -1, 0, 0], [4, 6, 8, 11, -1, 0, 8, 6], [9, 8, 6, 4, 2, -1, 0, 0], [3, 5, 7, 5, 3, 2, 1, 2], [1, -1, -1, -1, 0, 0, 0, 0]]] },
+  zombi: { B: [[38, 38, 33, 33, 40, 40, 33, 33], [[11, -1, 10, 8, 6, -1, 4, 0], [6, 8, 11, -1, 0, 0, 0, 0], [10, -1, 9, 8, 5, -1, 3, 0], [5, -1, 8, -1, 0, 0, 0, 0], [9, -1, 7, 5, 9, -1, 7, 5], [6, -1, 5, 4, 2, -1, 0, 0], [3, 0, 5, 0, 8, 0, 10, 0], [8, -1, -1, -1, 0, 0, 0, 0]]],
+    C: [[33, 41, 38, 40, 33, 41, 40, 33], [[1, 3, 5, 3, 1, 3, 5, 0], [1, 3, 6, 3, 1, 3, 6, 0], [1, 4, 6, 4, 1, 4, 6, 0], [2, 5, 7, 5, 2, 5, 7, 0], [8, -1, -1, 5, 3, -1, 0, 0], [10, -1, -1, 8, 6, -1, 0, 0], [9, 8, 7, 5, 4, 3, 2, -1], [1, -1, -1, -1, 0, 0, 0, 0]]] }
+};
+for (const k in WM) WM[k].A = [WS[k].bass, WS[k].mel];
 let wsty = 'arabe';
 const WX = () => 60 / WS[wsty].bpm / 4;
 function wStep(s, t) {
-  const st = WS[wsty], d = arBus(), p = s % 16, b = Math.floor(s / 16) % 8, lap = Math.floor(s / 128), root = st.bass[b], ll = Math.max(.45, lay(.2));
+  const st = WS[wsty], d = arBus(), p = s % 16, b = Math.floor(s / 16) % 8, lap = Math.floor(s / 128), P = parte('mundo:' + wsty, s, 128, ['A', 'B', 'C']), [bass, mel] = WM[wsty][P.sec], root = bass[b], may = root % 12 === 4 || root % 12 === 5 ? 4 : 3, ll = Math.max(.45, lay(.2));
   const h = st.dr[p];
   if (h === 'D') { sweep(st.koto ? 95 : st.hell ? 110 : 130, st.hell ? 38 : 48, t, st.koto ? .35 : st.hell ? .3 : .18, st.koto ? .7 : st.hell ? .5 : .55, 'sine', d); hiss(t, .06, 1200, .03, d, 'bandpass'); }
   else if (h === 'T') { hiss(t, .16, 3800, .05, d, 'bandpass'); tone(81, t, .03, .03, 'triangle', 5000, d); }
@@ -331,11 +375,11 @@ function wStep(s, t) {
   // fantasía: burbujas electrónicas (alien), toms y órgano (infierno), órgano tétrico y xilófono de huesos (zombi)
   if (st.space) { if (p % 4 === 3) sweep(1400 + (p * 137 + b * 311) % 900, 300, t, .09, .03, 'sine', d); if (p === 0 && b % 2 === 0) sweep(220, 880, t, .6, .03, 'triangle', d); }
   if (st.hell) { if (p === 14 && b % 2) { sweep(160, 70, t, .18, .3, 'sine', d); sweep(120, 55, t + .08, .2, .3, 'sine', d); } if (p === 0) [0, 7, 12].forEach(k => tone(root + 24 + k, t, 16 * WX() * .9, .022 * ll, 'sawtooth', 1400, d)); }
-  if (st.spook) { if (p === 0 || p === 8) [0, 3, 7].forEach(k => tone(root + 24 + k, t, 7 * WX(), .018 * ll, 'square', 1200, d)); if (p % 4 === 2) tone(st.sc[(p + b) % 7] + 12, t, .06, .04, 'triangle', 9000, d); }
+  if (st.spook) { if (p === 0 || p === 8) [0, may, 7].forEach(k => tone(root + 24 + k, t, 7 * WX(), .018 * ll, 'square', 1200, d)); if (p % 4 === 2) tone(st.sc[(p + b) % 7] + 12, t, .06, .04, 'triangle', 9000, d); }
   // bajo: ostinato a contratiempo (raï) o notas largas (china, japón)
   if (st.space) { if (p % 2 === 0) pluck(root + (p % 8 === 4 ? 12 : 0), t, .12, .2, 'square', 500 + ix * 600, d); }
   else if (st.hell) { if (p % 2 === 0) pluck(root, t, .14, .15, 'sawtooth', 380, d); }
-  else if (st.spook) { if (p % 4 === 0) pluck(root + [0, 3, 7, 10][p / 4], t, .28, .26, 'triangle', 700, d); }
+  else if (st.spook) { if (p % 4 === 0) pluck(root + [0, may, 7, 10][p / 4], t, .28, .26, 'triangle', 700, d); }
   else if (st.clap) { if (p % 4 === 0) pluck(root, t, .14, .26, 'triangle', 700, d); if (p % 4 === 3) pluck(root + 12, t, .1, .14, 'sawtooth', 900, d); }
   else if (p === 0 || p === 8) pluck(root, t, .6, .24, 'triangle', 600, d);
   // acompañamiento: rasgueo de laúd (árabe), arpegio de guzheng (china), koto (japón)
@@ -343,9 +387,11 @@ function wStep(s, t) {
   if (st.block && p % 2 === 0) { const n = st.sc[(p / 2 + b) % 5] - 12; pluck(n, t, .35, .045, 'triangle', 6000, d); }
   if (st.koto && p % 4 === 0) { const n = st.sc[(p / 4 + b * 2) % 5]; pluck(n - 12, t, .7, .06, 'triangle', 4200, d); pluck(n, t + .015, .4, .025, 'sawtooth', 3000, d); }
   // melodía original
-  if (p % 2 === 0) { const e = p / 2, g = st.mel[b][e]; if (g > 0) { let k = 1; while (e + k < 8 && st.mel[b][e + k] === -1) k++; const n = st.sc[g - 1] + (lap % 2 && b >= 4 ? 12 : 0), dur = k * 2 * WX() * .95;
+  if (p % 2 === 0 && !calla(b, 8)) { const e = p / 2, g = mel[b][e]; if (g > 0) { let k = 1; while (e + k < 8 && mel[b][e + k] === -1) k++; const n = st.sc[g - 1], dur = k * 2 * WX() * .95;
+    if (P.v === 1 && g > 2) pluck(st.sc[g - 3], t + .008, Math.max(.25, dur), .05 * ll, 'triangle', 4500, d);   /* segunda voz */
+    if (P.v === 2) { pluck(n + 12, t, Math.max(.3, dur), .11 * ll, 'triangle', 7500, d); pluck(n, t + .006, .3, .06 * ll, 'sawtooth', 2600, d); return; }
     if (st.grace) { tone(n + 1, t, .045, .05 * ll, 'sawtooth', 3000, d); tone(n, t + .045, dur - .045, .085 * ll, 'sawtooth', 2800 + ix * 2500, d); tone(n + .12, t + .045, dur - .045, .03 * ll, 'square', 3500, d); }
-    else if (st.space) { sweep(n - 2 > 0 ? 440 * Math.pow(2, (n - 2 - 69) / 12) : 440, 440 * Math.pow(2, (n - 69) / 12), t, Math.max(.3, dur), .07 * ll, 'sine', d); tone(n + .15, t + .05, Math.max(.3, dur) - .05, .03 * ll, 'sine', 4000, d); }
+    else if (st.space) { sweep(midi(n - 2), midi(n), t, Math.max(.3, dur), .07 * ll, 'sine', d); tone(n + .15, t + .05, Math.max(.3, dur) - .05, .03 * ll, 'sine', 4000, d); }
     else if (st.hell) { tone(n, t, dur, .07 * ll, 'sawtooth', 1800 + ix * 1500, d); tone(n - 12, t, dur, .04 * ll, 'square', 1200, d); }
     else if (st.spook) { pluck(n, t, Math.max(.3, dur), .1 * ll, 'triangle', 7000, d); tone(n + .2, t, dur, .025 * ll, 'sine', 3000, d); }
     else if (st.koto) { pluck(n, t, Math.max(.5, dur), .12 * ll, 'triangle', 5000, d); pluck(n + 12, t + .01, .3, .03 * ll, 'sawtooth', 3000, d); }
@@ -396,11 +442,12 @@ const PCH = { F: [41, [60, 65, 69, 72]], Dm: [38, [62, 65, 69, 74]], Bb: [46, [6
 const PSEC = {
   A: { ch: ['F', 'Dm', 'Bb', 'C', 'F', 'Dm', 'Gm', 'F'], m: [[72, 0, 69, 72, 77, -1, 0, 76], [74, 0, 72, 69, 74, -1, -1, 0], [70, 0, 74, 77, 79, 0, 77, 74], [76, -1, 72, 0, 67, -1, 0, 0], [72, 0, 69, 72, 77, -1, 0, 79], [81, 0, 79, 77, 74, -1, 0, 72], [70, 72, 74, 0, 76, 0, 74, 72], [77, -1, -1, 0, 0, 0, 0, 0]] },
   B: { ch: ['Bb', 'C', 'Am', 'Dm', 'Gm', 'C', 'F', 'C7'], m: [[74, -1, -1, 77, -1, -1, 74, 0], [76, -1, -1, 79, -1, -1, 76, 0], [72, 76, 81, -1, 79, 76, 72, 0], [77, -1, 74, -1, 69, -1, 0, 0], [70, 74, 79, 0, 77, 74, 70, 0], [72, 76, 79, 0, 82, 79, 76, 0], [81, -1, 77, -1, 72, -1, 69, 0], [67, 70, 72, 76, 79, 0, 0, 0]] },
+  C: { ch: ['Dm', 'Am', 'Bb', 'F', 'Gm', 'Dm', 'C', 'C7'], m: [[74, 0, 77, 0, 81, -1, 77, 0], [76, 0, 72, 0, 69, -1, 0, 0], [70, 0, 74, 0, 77, -1, 74, 0], [72, 0, 69, 0, 65, -1, 0, 0], [70, 74, 79, -1, 77, 74, 70, 0], [69, 74, 77, -1, 74, 69, 0, 0], [67, 72, 76, 0, 79, 0, 76, 0], [82, -1, 79, -1, 76, 0, 0, 0]] },
 };
-const PFORM = ['A', 'A', 'B', 'A', 'B', 'A'], PI8 = () => ix < .2 ? .36 : .272;
+const PI8 = () => ix < .2 ? .36 : .272;
 function whistle(n, t, dur, v, d) { const c = A.c, o = c.createOscillator(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain(), f = midi(n); o.type = 'sine'; o.frequency.setValueAtTime(f * .94, t); o.frequency.exponentialRampToValueAtTime(f, t + .05); l.frequency.value = 5.6; lg.gain.value = f * .009; l.connect(lg).connect(o.frequency); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .035); g.gain.setValueAtTime(v, t + dur * .7); g.gain.linearRampToValueAtTime(0, t + dur); o.connect(g).connect(d); o.start(t); l.start(t); o.stop(t + dur + .02); l.stop(t + dur + .02); hiss(t, v * .1, f * 2, Math.min(.12, dur), d, 'bandpass'); }
 function petStep(s, t0) {
-  const m = A.m, e = s % 8, bar = Math.floor(s / 8), si = Math.floor(bar / 8) % PFORM.length, sec = PSEC[PFORM[si]], b = bar % 8, d = PI8(), cuna = ix < .2, t = t0 + (e % 2 ? d * .28 : 0), [root, ch] = PCH[b === 6 && e >= 4 && PFORM[si] === 'A' ? 'C' : sec.ch[b]];
+  const m = A.m, e = s % 8, bar = Math.floor(s / 8), P = parte('mascota', s, 64, ['A', 'B', 'C']), sec = PSEC[P.sec], b = bar % 8, d = PI8(), cuna = ix < .2, t = t0 + (e % 2 ? d * .28 : 0), [root, ch] = PCH[b === 6 && e >= 4 && P.sec === 'A' ? 'C' : sec.ch[b]];
   const n = sec.m[b][e]; let k = 1; if (n > 0) while (e + k < 8 && sec.m[b][e + k] === -1) k++;
   if (cuna) {   // canción de cuna: solo cajita musical y bajo suave
     if (e === 0) pluck(root + 12, t, 1.4, .2, 'sine', 900, m); if (e % 2 === 0) pluck(ch[(e / 2 + b) % 4] + 12, t, .9, .045, 'sine', 4000, m); if (n > 0 && e % 2 === 0) { pluck(n + 12, t, 1.3, .1, 'sine', 7000, m); pluck(n + 24, t, .7, .025, 'sine', 9000, m); } return;
@@ -408,24 +455,53 @@ function petStep(s, t0) {
   if (e === 0 || e === 4) { const q = e ? (root + 7 > 48 ? root - 5 : root + 7) : root; pluck(q, t, .45, .42, 'triangle', 700, m); sweep(95, 45, t, .11, .32, 'sine', m); } if (e === 7 && b % 2) pluck(root + 2 > 47 ? root - 2 : root + 2, t, .2, .22, 'triangle', 700, m);
   if (e === 2 || e === 6) { ch.forEach((x, i) => pluck(x, t + i * .011, .2, .075, 'triangle', 5200, m)); hiss(t, .1, 2300, .05, m, 'bandpass'); } if (e === 3 || e === 7) ch.slice(1).reverse().forEach((x, i) => pluck(x, t + i * .009, .13, .045, 'triangle', 4600, m));
   hiss(t, e % 2 ? .028 : .014, 8500, .035, m);
-  if (n > 0) { if (si === 1 || si === 4) { pluck(n, t, .4, .19, 'triangle', 3600, m); pluck(n + 12, t, .16, .06, 'sine', 7000, m); if (e % 2 === 0) pluck(n - (PFORM[si] === 'A' ? 5 : 3), t + .01, .3, .05, 'triangle', 3000, m); } else whistle(n + (si === 5 ? 12 : 0), t, k * d * .92, si === 5 ? .07 : .12, m); }
+  if (n > 0) { if (P.v === 1 || P.v === 3) { pluck(n, t, .4, .19, 'triangle', 3600, m); pluck(n + 12, t, .16, .06, 'sine', 7000, m); if (e % 2 === 0) pluck([...ch].reverse().find(x => x < n - 2) || n - 12, t + .01, .3, .05, 'triangle', 3000, m); } else whistle(n + (P.v === 2 && n < 78 ? 12 : 0), t, k * d * .92, P.v === 2 ? .08 : .12, m); }
   if (b % 4 === 3 && e >= 5) pluck(ch[e - 5] + 24, t, .5, .035, 'sine', 9000, m);
 }
 // Pelea: Mi menor a 150, bombo con palmas, acordeón mandón y charango
 const RCH = { Em: [40, [59, 64, 67]], C: [36, [60, 64, 67]], D: [38, [57, 62, 66]], B: [35, [59, 63, 66]], Am: [45, [60, 64, 69]], G: [43, [59, 62, 67]] };
 const RSEC = [
   { ch: ['Em', 'Em', 'C', 'D', 'Em', 'Em', 'C', 'B'], m: [[76, 76, 0, 79, 78, 0, 76, 0], [71, 0, 74, 0, 76, -1, 0, 0], [72, 72, 0, 76, 74, 0, 72, 0], [74, 0, 78, 0, 81, -1, 0, 0], [83, 83, 0, 81, 79, 0, 78, 0], [76, 0, 79, 0, 83, -1, 0, 0], [84, 0, 83, 0, 79, 0, 76, 0], [75, 0, 78, 0, 81, 78, 75, 71]] },
-  { ch: ['Am', 'D', 'G', 'C', 'Am', 'B', 'Em', 'B'], m: [[81, -1, 0, 81, 84, 0, 81, 0], [78, -1, 0, 78, 81, 0, 78, 0], [79, -1, 0, 79, 83, 0, 79, 0], [76, 79, 84, 0, 83, 79, 76, 0], [81, 0, 84, 0, 88, -1, 86, 84], [83, 0, 81, 0, 78, 0, 75, 0], [76, 78, 79, 81, 83, -1, -1, 0], [87, 0, 83, 0, 81, 78, 75, 0]] }];
+  { ch: ['Am', 'D', 'G', 'C', 'Am', 'B', 'Em', 'B'], m: [[81, -1, 0, 81, 84, 0, 81, 0], [78, -1, 0, 78, 81, 0, 78, 0], [79, -1, 0, 79, 83, 0, 79, 0], [76, 79, 84, 0, 83, 79, 76, 0], [81, 0, 84, 0, 88, -1, 86, 84], [83, 0, 81, 0, 78, 0, 75, 0], [76, 78, 79, 81, 83, -1, -1, 0], [87, 0, 83, 0, 81, 78, 75, 0]] },
+  { ch: ['Em', 'D', 'C', 'B', 'Em', 'G', 'Am', 'B'], m: [[88, 0, 83, 0, 79, 0, 76, 0], [86, 0, 81, 0, 78, 0, 74, 0], [84, 0, 79, 0, 76, 0, 72, 0], [83, 81, 78, 75, 71, -1, 0, 0], [76, 79, 83, 0, 76, 79, 83, 0], [79, 83, 86, 0, 83, 79, 74, 0], [81, 84, 88, -1, 84, 81, 0, 0], [83, 0, 87, 0, 90, -1, 87, 83]] }];
 const RI = () => .2 - .022 * ix;
 function ringStep(s, t) {
-  const m = A.m, e = s % 8, bar = Math.floor(s / 8), si = [0, 0, 1][Math.floor(bar / 8) % 3], b = bar % 8, sec = RSEC[si], [root, ch] = RCH[sec.ch[b]], d = RI();
+  const m = A.m, e = s % 8, bar = Math.floor(s / 8), P = parte('pelea', s, 64, ['0', '1', '2']), b = bar % 8, sec = RSEC[+P.sec], [root, ch] = RCH[sec.ch[b]], d = RI();
   if (e % 2 === 0) kick(t, e % 4 ? .32 : .55, m); if (e === 2 || e === 6) { clap(t, .2, m); snare(t, .13, m); } if (b === 7 && e > 3) snare(t, .1 + e * .02, m);
   pluck(e % 2 ? root + 12 : root, t, .17, .34, 'triangle', 900, m); pluck(e % 2 ? root + 12 : root, t, .12, .07, 'sawtooth', 700, m); hiss(t, e % 2 ? .06 : .025, 7500, .03, m);
   if (e === 0 || e === 3 || e === 6) strum(ch, t, .035, m); const n = sec.m[b][e]; if (n > 0) { let k = 1; while (e + k < 8 && sec.m[b][e + k] === -1) k++; accord([n], t, k * d * .9, .1, m); if (ix > .6) pluck(n + 12, t, .15, .05, 'square', 3000, m); }
 }
-const XM = { mascota: [petStep, PI8, 8, 2], pelea: [ringStep, RI, 8, 2] };   // [paso, duración, pasos por compás, pasos por pulso]
+// ───────── cumbia: pieza original en La menor, güiro, campana, bajo saltado y acordeón ─────────
+const CUM = {
+  A: { ch: ['Am', 'Am', 'G', 'G', 'F', 'F', 'E', 'Am'], m: [[76, 0, 76, 74, 72, 0, 69, 0], [72, 0, 74, 76, 0, 0, 0, 0], [74, 0, 74, 72, 71, 0, 67, 0], [71, 0, 72, 74, 0, 0, 0, 0], [72, 0, 72, 71, 69, 0, 65, 0], [69, 71, 72, 0, 77, -1, 76, 0], [71, 0, 74, 0, 80, -1, 76, 74], [72, 71, 69, -1, 0, 0, 0, 0]] },
+  B: { ch: ['Dm', 'Dm', 'Am', 'Am', 'E', 'E', 'Am', 'Am'], m: [[77, -1, 0, 77, 76, 74, 0, 0], [74, 77, 81, -1, 0, 0, 0, 0], [76, -1, 0, 76, 74, 72, 0, 0], [72, 76, 81, -1, 0, 0, 0, 0], [80, -1, 0, 80, 77, 76, 0, 0], [74, 76, 80, -1, 83, -1, 0, 0], [81, 0, 79, 0, 76, 0, 72, 0], [69, -1, -1, 0, 0, 0, 0, 0]] },
+  C: { ch: ['C', 'G', 'Am', 'E', 'F', 'C', 'Dm', 'E'], m: [[79, -1, 76, -1, 72, 0, 76, 0], [74, -1, 79, -1, 83, -1, 0, 0], [81, 0, 84, 0, 81, 76, 0, 0], [80, 83, 80, 76, 0, 0, 0, 0], [77, -1, 81, -1, 84, 0, 81, 0], [79, 76, 72, 0, 67, -1, 0, 0], [74, 77, 81, 77, 74, 0, 77, 0], [76, -1, 80, -1, 83, 0, 0, 0]] },
+  D: { ch: ['Am', 'G', 'F', 'E', 'Am', 'G', 'F', 'E'], m: [[69, 72, 76, 0, 69, 72, 76, 0], [67, 71, 74, 0, 67, 71, 74, 0], [65, 69, 72, 0, 77, -1, 72, 0], [76, 74, 71, 68, 64, -1, 0, 0], [81, -1, 76, 0, 81, -1, 84, 0], [83, -1, 79, 0, 74, -1, 0, 0], [77, 76, 77, 81, 77, 72, 69, 0], [68, 71, 76, 0, 80, 0, 0, 0]] },
+};
+const CI = () => .152 - .018 * ix;
+function cumStep(s, t) {
+  const m = A.m, p = s % 16, b = Math.floor(s / 16) % 8, P = parte('cumbia', s, 128, ['A', 'B', 'C', 'D']), sec = CUM[P.sec], [root, ch] = CHD[sec.ch[b]], d = CI(), last = b === 7;
+  if (p % 4 === 0) { kick(t, p % 8 ? .3 : .5, m); tone(p % 8 ? 86 : 83, t, .04, .035, 'square', 6000, m); hiss(t, .1, 5200, .13, m, 'bandpass'); } else if (p % 4 > 1) hiss(t, .06, 6200, .03, m, 'bandpass');   // bombo, campana y güiro
+  if (p === 6 || p === 14) sweep(330, 210, t, .1, .13, 'sine', m); if (p === 15 || (last && p > 10)) sweep(430, 280, t, .08, .11, 'sine', m);   // tumbadora
+  if (ix > .4 && (p === 4 || p === 12)) clap(t, .14 * ix, m);
+  if (p === 0) pluck(root, t, .5, .4, 'triangle', 700, m); if (p === 4 || p === 12) pluck(root + 7, t, .28, .3, 'triangle', 700, m); if (p === 6 || p === 14) pluck(root + 12, t, .22, .26, 'triangle', 800, m); if (p === 8) pluck(root, t, .3, .34, 'triangle', 700, m);
+  if (p % 4 === 2) accord(ch, t, d * .8, .075, m); if (P.v === 3 && p % 4 === 3) strum(ch, t, .022, m);
+  if (p % 2 || calla(b, 8)) return; const e = p / 2, n = sec.m[b][e]; if (!(n > 0)) return; let k = 1; while (e + k < 8 && sec.m[b][e + k] === -1) k++; const dur = k * 2 * d * .9;
+  if (P.v === 2) { charango(n, t, .12, m); if (n < 80) pluck(n + 12, t, .2, .05, 'triangle', 7000, m); }
+  else { accord([n], t, dur, .12, m); if (P.v === 1) accord([[...ch, ...ch.map(x => x + 12)].filter(x => x < n - 2).pop() || n - 12], t, dur, .06, m); }
+}
+const XM = { cumbia: [cumStep, CI, 16, 4], mascota: [petStep, PI8, 8, 2], pelea: [ringStep, RI, 8, 2] };   // [paso, duración, pasos por compás, pasos por pulso]
+// un paso de la pista m en el tiempo t; devuelve cuánto dura
+function toca(m, s, t) {
+  const f = XM[m] || { arcade: [arcStep, () => SX], mundo: [wStep, WX], bistro: [bisStep, BI] }[m] || [playStep, () => EI];
+  try { f[0](s, t); } finally { KEY = 0; } return f[1]();
+}
 // API de modo e intensidad
-export function musMode(m, sty) { if (m === 'mundo') { if (WS[sty]) wsty = sty; else m = 'arcade'; } m = m === 'arcade' || m === 'bistro' || m === 'mundo' || XM[m] ? m : 'cueca'; if (!musOn) { mode = m; pend = null; mStep = 0; } else pend = m === mode ? null : m; }
+let giro = ['arcade', 'cumbia', 'cueca'][Math.random() * 3 | 0];
+export function musMode(m, sty) {   /* 'mundo' = una partida: las cocinas de otros mundos tienen su música; las demás van rotando, nunca la misma dos veces seguidas */
+  if (m === 'mundo') { if (WS[sty]) { if (musOn && mode === 'mundo' && wsty !== sty) mStep = 0; wsty = sty; } else m = giro = otra(['arcade', 'cumbia', 'cueca'], [giro]); }
+  m = m === 'arcade' || m === 'bistro' || m === 'mundo' || XM[m] ? m : 'cueca'; if (!musOn) { mode = m; pend = null; mStep = 0; } else pend = m === mode ? null : m;
+}
 export function musIntensity(x) { ixT = x > 1 ? 1 : x > 0 ? +x : 0; }
 // fase del pulso que se está escuchando ahora (0 justo en el golpe → 1 antes del siguiente); null si no hay música
 export function beatPhase() {
@@ -434,7 +510,7 @@ export function beatPhase() {
   const now = mStep - (mT - A.c.currentTime) / sd; if (now < 0) return null;
   return (now / spb) % 1;
 }
-export function musInfo() { const bi = Math.floor(mStep / 16) % 48; return { mode, pend, musOn, step: mStep, ix: +ix.toFixed(3), cutoff: Math.round(fLast), arcadeSteps: nCount, section: mode === 'arcade' ? SONG[bi >> 3] + (bi >> 3) : null, bar: mode === 'arcade' ? bi : Math.floor(mStep / 6) % 8 }; }
+export function musInfo() { return { parte: PT.sec, arreglo: PT.v, tono: PT.k, mode, pend, musOn, step: mStep, ix: +ix.toFixed(3), cutoff: Math.round(fLast), arcadeSteps: nCount }; }
 setInterval(() => {
   ix += (ixT - ix) * .08; if (Math.abs(ix - ixT) < .001) ix = ixT;
   if (!A.c || A.off) return;
@@ -442,7 +518,7 @@ setInterval(() => {
   if (!musOn || A.c.state !== 'running') return; if (mT < A.c.currentTime) mT = A.c.currentTime + .05;
   while (mT < A.c.currentTime + .15) {
     if (pend && mStep % (XM[mode] ? XM[mode][2] : mode === 'arcade' || mode === 'mundo' ? 16 : 6) === 0) { mode = pend; pend = null; mStep = 0; }
-    if (XM[mode]) { const x = XM[mode]; x[0](mStep++, mT); mT += x[1](); } else if (mode === 'arcade') { arcStep(mStep++, mT); mT += SX; } else if (mode === 'mundo') { wStep(mStep++, mT); mT += WX(); } else if (mode === 'bistro') { bisStep(mStep++, mT); mT += BI(); } else { playStep(mStep++, mT); mT += EI; }
+    mT += toca(mode, mStep++, mT);
   }
 }, 30);
 // pruebas: render sin conexión (OfflineAudioContext) para medir nivel sin depender de oír
@@ -455,7 +531,8 @@ async function offline(sec, fn) {
     return { rms: +Math.sqrt(q / r.length).toFixed(4), peak: +pk.toFixed(3) };
   } finally { const f = fLast; Object.assign(A, S); A.off = false; fLast = f; }
 }
-export function _musRender(sec = 6, m = 'arcade', x = .5, fromBar = 0) { const sx = ix, f = fLast; ix = x; return offline(sec, () => { let t = .02, s = m === 'arcade' ? fromBar * 16 : fromBar * 6; while (t < sec) { if (XM[m]) { XM[m][0](s++, t); t += XM[m][1](); } else if (m === 'arcade') { arcStep(s++, t); t += SX; } else if (WS[m]) { wsty = m; wStep(s++, t); t += WX(); } else if (m === 'bistro') { bisStep(s++, t); t += BI(); } else { playStep(s++, t); t += EI; } } }).finally(() => { ix = sx; fLast = f; }); }
+export function _musRender(sec = 6, m = 'arcade', x = .5, fija = null) { const sx = ix, f = fLast, P0 = { ...PT }, w0 = wsty; ix = x; PT.fix = fija; PT.m = ''; PT.k = 0; if (WS[m]) { wsty = m; m = 'mundo'; }
+  return offline(sec, () => { let t = .02, s = m === 'cueca' ? 48 : 0; while (t < sec) t += toca(m, s++, t); }).finally(() => { ix = sx; fLast = f; Object.assign(PT, P0); wsty = w0; }); }
 export function _sfxRender(name, arg) { return offline(2, () => SFX[name](arg)); }
 export function aState() { return A.c?.state || 'none'; }
 // desbloqueo para navegadores de celular: tocar un sonido mudo dentro del toque
